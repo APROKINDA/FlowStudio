@@ -1,0 +1,20 @@
+{
+  "name": "flow-studio-monorepo",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "packages/flow-core",
+    "apps/flow-engine",
+    "apps/flow-learn",
+    "workers"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=packages/flow-core && npm run build --workspace=apps/flow-engine && npm run build --workspace=apps/flow-learn",
+    "build:core": "npm run build --workspace=packages/flow-core",
+    "build:engine": "npm run build --workspace=apps/flow-engine",
+    "build:learn": "npm run build --workspace=apps/flow-learn"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

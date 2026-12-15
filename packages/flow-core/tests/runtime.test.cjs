@@ -1,0 +1,45 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { runFlow } = require("../dist/flow-core.js");
+
+function output(source, expected) {
+  const result = runFlow(source);
+  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(result.output, expected);
+}
+
+test("typed variables and inferred variables can be declared and reassigned", () => {
+  output('Int score=10\nscore = score + 32\nSay(score)\nname = Nova\nname = name + " Flow"\nSay(name)', ["42", "Nova Flow"]);
+});
+
+test("Flow supports arithmetic, comparisons, booleans and branches", () => {
+  output('Int total=6*7\nIf total == 42 && !(total < 40) {\n Say("correct")\n}\nElse {\n Say("wrong")\n}', ["correct"]);
+});
+
+test("Repeat and While loops execute", () => {
+  output('Int n=0\nRepeat 3 {\n n = n + 1\n}\nWhile n < 5 {\n n = n + 1\n}\nSay(n)', ["5"]);
+});
+
+test("functions accept typed parameters and return values", () => {
+  output('Func add(Int a, Int b) {\n Return a + b\n}\nSay(add(19, 23))', ["42"]);
+});
+
+test("lists support indexing, length and methods", () => {
+  output('list str tools[editor,engine]\ntools.add("learn")\nSay(tools[1])\nSay(tools.length)\nSay(tools.contains("learn"))', ["engine", "3", "true"]);
+});
+
+test("Try/Catch handles Flow runtime errors", () => {
+  output('Try {\n Int n=1/0\n}\nCatch problem {\n Say("caught")\n}', ["caught"]);
+});
+
+test("runtime limits stop infinite loops with a diagnostic", () => {
+  const result = runFlow("While true {\n Say(\"still running\")\n}", {}, { maxSteps: 500, maxLoopIterations: 1000 });
+  assert.equal(result.diagnostics.length, 1);
+  assert.match(result.diagnostics[0].message, /execution limit exceeded|loop limit exceeded/);
+});
+
+test("invalid control flow returns a diagnostic instead of crashing", () => {
+  const result = runFlow("Break");
+  assert.equal(result.diagnostics.length, 1);
+  assert.match(result.diagnostics[0].message, /outside a loop/);
+});

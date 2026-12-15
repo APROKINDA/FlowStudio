@@ -1,0 +1,2451 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17131f">
+  <title>Flow Studio</title>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js" } }
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111018;
+      --panel: #1a1723;
+      --panel2: #211d2c;
+      --panel3: #292437;
+      --line: #3a3349;
+      --text: #eeeaf7;
+      --muted: #a69bb8;
+      --purple: #b49aff;
+      --purple2: #7556ba;
+      --green: #83e0b6;
+      --red: #ff7187;
+      --yellow: #f4ca7a;
+      --blue: #81c9ff;
+      --header-height: 54px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; }
+    body { overflow: hidden; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, sans-serif; }
+    button, input, select, textarea { font: inherit; }
+    button {
+      border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px;
+      background: var(--panel2); color: var(--text); cursor: pointer; white-space: nowrap;
+    }
+    button:hover { border-color: var(--purple); background: #302940; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    button.primary { background: var(--purple2); border-color: #987bdc; color: white; }
+    button.good { border-color: #467f68; color: var(--green); }
+    button.danger { color: var(--red); }
+    button.active { border-color: var(--purple); color: var(--purple); background: #332a46; }
+    input, select, textarea {
+      min-width: 0; border: 1px solid var(--line); border-radius: 6px;
+      background: #13111b; color: var(--text); padding: 7px 8px; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--purple); }
+    input[type="checkbox"] { accent-color: var(--purple); }
+    input[type="color"] { width: 42px; height: 31px; padding: 2px; cursor: pointer; }
+    label { color: var(--muted); font-size: 11px; display: grid; gap: 4px; }
+    .muted { color: var(--muted); }
+    .mono { font-family: var(--mono); }
+    .hidden { display: none !important; }
+    .topbar {
+      height: var(--header-height); display: flex; align-items: center; gap: 6px;
+      padding: 0 10px; border-bottom: 1px solid var(--line); background: #191622;
+      overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
+    }
+    .brand { display: flex; align-items: center; gap: 7px; padding-right: 10px; font-size: 17px; font-weight: 850; letter-spacing: .2px; white-space: nowrap; }
+    .brand-mark { width: 25px; height: 25px; border-radius: 8px; display: grid; place-items: center; background: linear-gradient(140deg,#a78bfa,#6246ad); color: white; font-weight: 900; }
+    .brand span:last-child { color: var(--purple); }
+    .top-sep { width: 1px; height: 25px; background: var(--line); margin: 0 3px; flex: 0 0 auto; }
+    .top-spacer { flex: 1 0 8px; }
+    .engine-switch { display: flex; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: #100e17; }
+    .engine-switch button { border: 0; padding: 5px 9px; background: transparent; }
+    .engine-switch button.active { background: #342a48; }
+    .connection-state { color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #777; margin-right: 5px; }
+    .dot.online { background: var(--green); box-shadow: 0 0 8px #83e0b688; }
+    .workspace {
+      height: calc(100% - var(--header-height)); min-height: 0; display: grid;
+      grid-template-columns: 218px minmax(260px, 1fr) 260px; gap: 0;
+    }
+    .left-panel, .right-panel { min-height: 0; background: var(--panel); overflow: auto; }
+    .left-panel { border-right: 1px solid var(--line); }
+    .right-panel { border-left: 1px solid var(--line); }
+    .panel-heading {
+      height: 35px; padding: 0 11px; display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--line); color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: 1px;
+      position: sticky; top: 0; background: var(--panel); z-index: 3;
+    }
+    .heading-actions { display: flex; gap: 4px; }
+    .mini-btn { font-size: 11px; padding: 3px 7px; }
+    .left-tabs { display: flex; border-bottom: 1px solid var(--line); padding: 5px; gap: 4px; position: sticky; top: 35px; z-index: 2; background: var(--panel); }
+    .left-tabs button { flex: 1; padding: 5px 3px; border: 0; background: transparent; color: var(--muted); }
+    .left-tabs button.active { color: var(--purple); background: #30283f; }
+    .tree-section { padding: 8px 8px 12px; }
+    .tree-title { font-size: 10px; color: var(--muted); letter-spacing: .8px; font-weight: 800; padding: 5px 5px 8px; }
+    .tree-item {
+      width: 100%; display: flex; align-items: center; gap: 7px; text-align: left; padding: 6px 7px;
+      border: 1px solid transparent; background: transparent; border-radius: 5px; color: #d6cfe4;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    .tree-item:hover { background: var(--panel2); }
+    .tree-item.selected { background: #30283f; border-color: #594676; color: var(--purple); }
+    .tree-icon { width: 16px; text-align: center; color: var(--muted); flex: 0 0 auto; }
+    .tree-name { overflow: hidden; text-overflow: ellipsis; }
+    .center { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #121019; }
+    .center-toolbar {
+      min-height: 39px; display: flex; align-items: center; gap: 6px; padding: 4px 9px;
+      border-bottom: 1px solid var(--line); background: #191622; overflow-x: auto;
+    }
+    .center-toolbar .toolbar-title { color: var(--muted); font-size: 11px; margin-right: auto; white-space: nowrap; }
+    .viewport-wrap { flex: 1; min-height: 100px; position: relative; overflow: hidden; background: #171521; }
+    #viewport2d, #viewport3d { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #viewport2d { display: block; touch-action: none; }
+    #viewport3d { display: none; }
+    .viewport-hint {
+      position: absolute; left: 10px; bottom: 9px; padding: 5px 8px; border-radius: 5px;
+      background: #100e18bb; color: #b5abc8; font-size: 10px; pointer-events: none;
+    }
+    .script-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .script-tabs { height: 32px; display: flex; align-items: stretch; border-bottom: 1px solid var(--line); background: #1b1825; overflow-x: auto; }
+    .script-tab { border: 0; border-radius: 0; background: transparent; color: var(--muted); padding: 5px 12px; }
+    .script-tab.active { color: var(--purple); border-bottom: 2px solid var(--purple); }
+    .editor-area { flex: 1; min-height: 0; display: flex; position: relative; overflow: hidden; background: #111019; }
+    .gutter {
+      width: 42px; flex: 0 0 42px; overflow: hidden; padding: 12px 7px; text-align: right;
+      color: #625b72; user-select: none; white-space: pre; font: 13px/22px var(--mono); background: #14121c;
+    }
+    .code-surface { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+    .code-highlight, .code-editor {
+      position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 12px;
+      border: 0; border-radius: 0; font: 13px/22px var(--mono); tab-size: 2;
+      white-space: pre; overflow: auto; overflow-wrap: normal; letter-spacing: 0;
+    }
+    .code-highlight { color: #e4dcf4; pointer-events: none; background: transparent; }
+    .code-editor { resize: none; background: transparent; color: transparent; -webkit-text-fill-color: transparent; caret-color: #fff; }
+    .code-editor::selection { background: #9277cc66; color: transparent; -webkit-text-fill-color: transparent; }
+    .error-line { text-decoration: underline wavy var(--red) 1.5px; text-decoration-skip-ink: none; background: #ff71870c; }
+    .remote-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .remote-caret { position: absolute; width: 2px; height: 20px; border-radius: 2px; }
+    .remote-label { position: absolute; left: 0; bottom: 20px; transform: translateY(0); border-radius: 5px 5px 5px 0; padding: 2px 6px; color: white; font: 10px/15px system-ui; white-space: nowrap; box-shadow: 0 2px 8px #0008; }
+    .bottom-panel { height: 170px; min-height: 85px; display: flex; flex-direction: column; border-top: 1px solid var(--line); background: #17141f; }
+    .bottom-tabs { display: flex; align-items: stretch; height: 34px; border-bottom: 1px solid var(--line); gap: 3px; padding: 0 8px; }
+    .bottom-tabs button { border: 0; border-radius: 0; background: transparent; color: var(--muted); }
+    .bottom-tabs button.active { color: var(--purple); border-bottom: 2px solid var(--purple); }
+    .console-content { flex: 1; overflow: auto; padding: 8px 11px; font: 12px/1.6 var(--mono); white-space: pre-wrap; }
+    .console-line.ok { color: var(--green); }
+    .console-line.error { color: var(--red); }
+    .console-line.info { color: #c2b8d2; }
+    .right-section { padding: 10px 11px 13px; border-bottom: 1px solid var(--line); }
+    .right-title { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 10px; font-weight: 800; letter-spacing: 1px; margin-bottom: 10px; }
+    .inspector-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .inspector-grid .wide { grid-column: 1/-1; }
+    .inspector-grid input, .inspector-grid select { width: 100%; }
+    .toggle-row { display: flex; justify-content: space-between; align-items: center; margin: 9px 0; color: #c9c1d6; }
+    .property-note { color: var(--muted); font-size: 10px; margin-top: 8px; line-height: 1.5; }
+    .guide { color: #c9c1d6; line-height: 1.6; font-size: 12px; }
+    .guide code { color: var(--green); background: #2b2538; border-radius: 3px; padding: 1px 4px; font-family: var(--mono); }
+    .guide pre { white-space: pre-wrap; padding: 9px; border-radius: 6px; background: #111019; border: 1px solid var(--line); font: 11px/1.6 var(--mono); color: #d9d0e9; }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; padding: 14px; background: #05040bcc; }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: min(570px, 100%); max-height: 92%; overflow: auto; padding: 17px; border: 1px solid #524568; border-radius: 12px; background: #1c1827; box-shadow: 0 18px 60px #0009; }
+    .modal h2 { margin: 0 0 7px; font-size: 17px; }
+    .modal p { color: var(--muted); line-height: 1.55; font-size: 12px; }
+    .modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .modal-grid .wide { grid-column: 1/-1; }
+    .modal input { width: 100%; }
+    .modal-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; }
+    .modal-status { color: var(--yellow); font-size: 11px; margin-top: 10px; min-height: 16px; white-space: pre-wrap; }
+    .modal-divider { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+    .collab-users { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .user-chip { display: flex; align-items: center; gap: 5px; background: var(--panel3); border-radius: 20px; padding: 4px 8px; color: #e4dced; font-size: 10px; }
+    .user-color { width: 8px; height: 8px; border-radius: 50%; }
+    .statusbar { height: 23px; display: flex; align-items: center; gap: 12px; padding: 0 9px; background: #201b2b; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; overflow: hidden; white-space: nowrap; }
+    .statusbar span:last-child { margin-left: auto; }
+    .toast { position: fixed; z-index: 30; right: 12px; bottom: 32px; max-width: min(380px,calc(100% - 24px)); padding: 9px 12px; border-radius: 7px; background: #302840; border: 1px solid #655184; color: white; box-shadow: 0 5px 24px #0008; display: none; }
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 175px minmax(240px,1fr) 220px; }
+      .right-panel { font-size: 12px; }
+    }
+    @media (max-width: 760px) {
+      .workspace { grid-template-columns: 145px minmax(0,1fr); }
+      .right-panel { display: none; }
+      .topbar { gap: 4px; padding: 0 6px; }
+      .topbar button { padding: 6px 8px; }
+      .brand { font-size: 15px; padding-right: 4px; }
+      .bottom-panel { height: 135px; }
+    }
+    @media (max-width: 490px) {
+      .workspace { grid-template-columns: 112px minmax(0,1fr); }
+      .tree-section { padding: 5px; }
+      .tree-item { padding: 6px 4px; font-size: 11px; }
+      .panel-heading { padding: 0 6px; }
+      .gutter { width: 32px; flex-basis: 32px; font-size: 11px; }
+      .code-editor, .code-highlight { font-size: 11px; padding: 10px 7px; line-height: 20px; }
+      .gutter { line-height: 20px; padding: 10px 4px; }
+      .modal-grid { grid-template-columns: 1fr; }
+      .modal-grid .wide { grid-column: auto; }
+      .connection-state { display: none; }
+      .bottom-panel { height: 115px; }
+    }
+
+    /* Responsive workspace: mobile uses drawers instead of permanently
+       squeezing the project tree, viewport and inspector into narrow columns. */
+    .topbar-main, .topbar-tools { display: contents; }
+    .mobile-drawer-trigger, .mobile-drawer-close { display: none; }
+    .drawer-backdrop { display: none; }
+    .view3d-only { flex: 0 0 auto; }
+    #viewport3d, #viewport3d canvas { touch-action: none; }
+
+    @media (max-width: 760px), (max-width: 1100px) and (pointer: coarse) {
+      html, body { height: 100%; min-height: 100%; }
+      body {
+        display: flex; flex-direction: column; overflow: hidden;
+        height: 100dvh; min-height: 100dvh;
+      }
+      .topbar {
+        height: auto; min-height: 0; flex: 0 0 auto; display: flex;
+        flex-direction: column; align-items: stretch; gap: 6px;
+        padding: 7px 8px; overflow: visible;
+      }
+      .topbar-main {
+        display: flex; width: 100%; min-width: 0; align-items: center; gap: 6px;
+      }
+      .topbar-tools {
+        display: flex; width: 100%; min-width: 0; align-items: center; gap: 5px;
+        overflow-x: auto; overflow-y: hidden; padding: 1px 0 4px;
+        scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+      }
+      .topbar-tools > * { flex: 0 0 auto; }
+      .topbar-tools button { min-height: 36px; padding: 7px 9px; }
+      .topbar-main .brand { flex: 0 0 auto; padding-right: 2px; font-size: 16px; }
+      .topbar-main .top-spacer { display: block; flex: 1 1 auto; }
+      .topbar-main .connection-state { display: inline-flex; align-items: center; font-size: 10px; }
+      .topbar-tools .top-spacer, .topbar-tools .top-sep { display: none; }
+      .mobile-drawer-trigger {
+        display: inline-flex; align-items: center; justify-content: center;
+        min-height: 36px; padding: 7px 9px; font-size: 11px;
+      }
+      .workspace {
+        flex: 1 1 auto; width: 100%; height: auto; min-height: 0;
+        grid-template-columns: minmax(0, 1fr); gap: 0; overflow: hidden;
+      }
+      .center { grid-column: 1; width: 100%; min-width: 0; min-height: 0; }
+      .left-panel, .right-panel {
+        display: block; position: fixed; top: 0; bottom: 0; z-index: 32;
+        width: min(86vw, 330px); max-width: 330px; max-height: none;
+        overflow: auto; overscroll-behavior: contain;
+        transition: transform .2s ease; box-shadow: 0 0 28px #0009;
+        padding-bottom: env(safe-area-inset-bottom);
+      }
+      .left-panel {
+        left: 0; right: auto; border-right: 1px solid var(--line);
+        transform: translateX(-105%);
+      }
+      .right-panel {
+        right: 0; left: auto; border-left: 1px solid var(--line);
+        transform: translateX(105%);
+      }
+      .left-panel.drawer-open, .right-panel.drawer-open { transform: translateX(0); }
+      .mobile-drawer-close { display: inline-flex; align-items: center; justify-content: center; }
+      .drawer-backdrop {
+        display: block; position: fixed; inset: 0; z-index: 31;
+        background: #05040b99; opacity: 0; visibility: hidden;
+        transition: opacity .2s ease, visibility .2s ease;
+      }
+      .drawer-backdrop.open { opacity: 1; visibility: visible; }
+      .center-toolbar {
+        min-height: 42px; flex: 0 0 auto; gap: 5px; padding: 5px 7px;
+        overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
+      }
+      .center-toolbar button { min-height: 32px; padding: 6px 8px; }
+      .center-toolbar .toolbar-title { position: sticky; left: 0; z-index: 1; background: #191622; }
+      .viewport-wrap { flex: 1 1 auto; min-height: 150px; }
+      .bottom-panel { flex: 0 0 112px; height: 112px; min-height: 90px; }
+      .bottom-tabs { flex: 0 0 34px; overflow-x: auto; overflow-y: hidden; white-space: nowrap; }
+      .bottom-tabs button { flex: 0 0 auto; padding: 5px 9px; }
+      .statusbar { flex: 0 0 23px; }
+      .right-panel .inspector-grid { grid-template-columns: 1fr 1fr; }
+      .modal-backdrop { z-index: 60; padding: 8px; align-items: center; }
+      .modal { max-height: calc(100dvh - 16px); padding: 14px; }
+      .toast { z-index: 70; }
+      #viewport3d { touch-action: none; }
+    }
+
+    @media (max-width: 420px) {
+      .topbar { padding: 6px; gap: 4px; }
+      .topbar-main { gap: 4px; }
+      .topbar-main .brand { font-size: 14px; gap: 5px; }
+      .brand-mark { width: 23px; height: 23px; }
+      .mobile-drawer-trigger { min-height: 34px; padding: 6px 7px; font-size: 10px; }
+      .topbar-tools { gap: 4px; }
+      .topbar-tools button { min-height: 34px; padding: 6px 8px; font-size: 11px; }
+      .engine-switch button { min-height: 30px; padding: 5px 8px; }
+      .connection-state { max-width: 54px; overflow: hidden; }
+      .gutter { width: 30px; flex-basis: 30px; }
+      .bottom-panel { flex-basis: 104px; height: 104px; }
+      .center-toolbar .toolbar-title { font-size: 10px; }
+    }
+
+    @media (max-height: 520px) and (max-width: 760px) {
+      .topbar { gap: 3px; padding-top: 4px; padding-bottom: 4px; }
+      .topbar-tools { padding-bottom: 2px; }
+      .bottom-panel { flex-basis: 82px; height: 82px; }
+      .viewport-wrap { min-height: 100px; }
+    }
+
+    /* Physical-phone responsive rules also apply when Chrome requests the desktop site.
+       device-width follows the handset display instead of the emulated desktop viewport. */
+    @media (max-width: 760px), (max-device-width: 760px), (max-width: 1100px) and (pointer: coarse) {
+      html, body { width: 100%; height: 100%; overflow: hidden; }
+      body { height: 100dvh; min-height: 100dvh; }
+      .topbar {
+        display: flex; flex: 0 0 auto; flex-direction: column; align-items: stretch;
+        gap: 6px; height: auto; max-height: 31dvh; overflow: visible;
+        padding: 7px 8px; padding-top: max(7px, env(safe-area-inset-top));
+      }
+      .topbar-main { display: flex; width: 100%; min-width: 0; align-items: center; gap: 6px; }
+      .topbar-tools {
+        display: flex; flex: 0 1 auto; width: 100%; min-width: 0; max-height: 126px;
+        flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 5px;
+        padding: 0; overflow-x: visible; overflow-y: auto; scrollbar-width: thin;
+      }
+      .topbar-tools > * { flex: 0 0 auto; }
+      .topbar-tools .top-spacer, .topbar-tools .top-sep { display: none; }
+      .topbar-tools button { min-height: 35px; padding: 6px 9px; font-size: 11px; }
+      .topbar-main .brand { flex: 0 0 auto; font-size: 15px; }
+      .topbar-main .top-spacer { display: block; flex: 1 1 auto; }
+      .topbar-main .connection-state { display: none; }
+      .mobile-drawer-trigger { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; }
+      .workspace {
+        display: grid; flex: 1 1 auto; width: 100%; height: auto; min-height: 0;
+        grid-template-columns: minmax(0, 1fr); overflow: hidden;
+      }
+      .center { grid-column: 1; width: 100%; min-width: 0; min-height: 0; }
+      .left-panel, .right-panel {
+        display: block; position: fixed; top: 0; bottom: 0; z-index: 32;
+        width: min(88vw, 360px); max-width: 360px; max-height: none;
+        overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch; padding-bottom: max(12px, env(safe-area-inset-bottom));
+        transition: transform .2s ease; box-shadow: 0 0 28px #0009;
+      }
+      .left-panel { left: 0; right: auto; transform: translateX(-105%); }
+      .right-panel { right: 0; left: auto; transform: translateX(105%); }
+      .left-panel.drawer-open, .right-panel.drawer-open { transform: translateX(0); }
+      .drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 31; }
+      .panel-heading { position: sticky; top: 0; min-height: 42px; height: 42px; z-index: 4; }
+      .left-tabs { position: sticky; top: 42px; z-index: 3; }
+      .mobile-drawer-close { display: inline-flex; min-height: 32px; }
+      .center-toolbar { flex: 0 0 auto; min-height: 42px; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+      .center-toolbar button { flex: 0 0 auto; min-height: 34px; }
+      .center-toolbar .toolbar-title { position: sticky; left: 0; z-index: 2; background: #191622; }
+      .viewport-wrap { flex: 1 1 auto; min-height: 125px; }
+      .bottom-panel { flex: 0 0 112px; height: 112px; min-height: 88px; }
+      .bottom-tabs { flex: 0 0 35px; overflow-x: auto; overflow-y: hidden; white-space: nowrap; }
+      .bottom-tabs button { flex: 0 0 auto; min-height: 34px; padding: 5px 10px; }
+      .statusbar { flex: 0 0 23px; }
+      .modal-backdrop { z-index: 60; align-items: flex-end; justify-content: center; padding: 8px 8px max(8px, env(safe-area-inset-bottom)); }
+      .modal {
+        width: 100%; max-width: 620px; max-height: calc(100dvh - 16px - env(safe-area-inset-top));
+        overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+        border-radius: 14px 14px 10px 10px; padding: 15px;
+      }
+      .modal-grid { grid-template-columns: minmax(0, 1fr); }
+      .modal-grid .wide { grid-column: auto; }
+      .modal-actions { display: flex; flex-wrap: wrap; }
+      .modal-actions button { min-height: 38px; flex: 1 1 auto; }
+      .modal input, .modal select, .modal textarea { width: 100%; min-height: 40px; font-size: 16px; }
+      .modal input[type="color"] { width: 54px; min-height: 38px; }
+      .inspector-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      .right-panel .inspector-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      #viewport3d, #viewport3d canvas, #viewport2d { touch-action: none; }
+      .toast { z-index: 70; bottom: max(30px, env(safe-area-inset-bottom)); }
+    }
+    @media (max-width: 420px), (max-device-width: 420px) {
+      .topbar { padding-left: 6px; padding-right: 6px; gap: 4px; }
+      .topbar-tools { gap: 4px; max-height: 92px; }
+      .topbar-tools button { min-height: 33px; padding: 5px 7px; font-size: 10px; }
+      .engine-switch { gap: 1px; padding: 2px; }
+      .engine-switch button { min-height: 29px; padding: 4px 7px; }
+      .mobile-drawer-trigger { min-height: 33px; padding: 5px 7px; font-size: 10px; }
+      .bottom-panel { flex-basis: 100px; height: 100px; }
+      .bottom-tabs button { font-size: 10px; padding: 4px 8px; }
+      .gutter { width: 30px; flex-basis: 30px; }
+    }
+    @media (max-device-width: 760px) and (orientation: landscape) {
+      .topbar { max-height: 37dvh; }
+      .topbar-tools { max-height: 70px; }
+      .bottom-panel { flex-basis: 82px; height: 82px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-main">
+      <div class="brand"><span class="brand-mark">F</span><span>Flow</span> Studio</div>
+      <button id="mobileProjectBtn" class="mobile-drawer-trigger" aria-controls="projectDrawer" aria-expanded="false">☰ Project</button>
+      <button id="mobileInspectorBtn" class="mobile-drawer-trigger" aria-controls="inspectorDrawer" aria-expanded="false">Inspector</button>
+    </div>
+    <div class="topbar-tools">
+      <div class="engine-switch" aria-label="Choose editor">
+        <button id="mode2d" class="active">2D</button>
+        <button id="mode3d">3D</button>
+        <button id="modeScript">Script</button>
+      </div>
+      <button id="addAssetBtn">＋ Asset</button>
+      <button id="newFileBtn">＋ Script</button>
+      <button id="openFileBtn">Open</button>
+      <button id="saveFileBtn">Save</button>
+      <button id="saveProjectBtn">Project</button>
+      <button id="checkBtn">Check</button>
+      <button id="runBtn" class="primary">▶ Run</button>
+      <div class="top-spacer"></div>
+      <span class="connection-state"><i id="connectionDot" class="dot"></i><span id="connectionText">Offline</span></span>
+      <button id="devModeBtn">Dev Mode</button>
+      <button id="collabBtn">Collaborate</button>
+      <input id="myColor" type="color" value="#b49aff" title="Your cursor colour" aria-label="Your cursor colour">
+    </div>
+  </header>
+  <div id="drawerBackdrop" class="drawer-backdrop" aria-hidden="true"></div>
+
+  <main class="workspace">
+    <aside class="left-panel" id="projectDrawer">
+      <div class="panel-heading"><span>PROJECT</span><span class="heading-actions"><button class="mini-btn" id="leftRefresh">↻</button><button class="mini-btn mobile-drawer-close" id="closeProjectDrawer" aria-label="Close project panel">✕</button></span></div>
+      <div class="left-tabs">
+        <button class="active" data-left-tab="hierarchy">Hierarchy</button>
+        <button data-left-tab="project">Assets</button>
+      </div>
+      <div id="hierarchyPanel" class="tree-section">
+        <div class="tree-title">SCENE OBJECTS</div>
+        <div id="hierarchyList"></div>
+        <button id="quickAddCube" class="mini-btn" style="width:100%;margin-top:8px">＋ Add object</button>
+      </div>
+      <div id="projectPanel" class="tree-section hidden">
+        <div class="tree-title">PROJECT FILES</div>
+        <div id="assetList"></div>
+        <button id="projectAddAsset" class="mini-btn" style="width:100%;margin-top:8px">＋ Create asset</button>
+      </div>
+      <div class="tree-section">
+        <div class="tree-title">OPEN SCRIPTS</div>
+        <div id="fileList"></div>
+      </div>
+    </aside>
+
+    <section class="center">
+      <div class="center-toolbar">
+        <span class="toolbar-title" id="centerTitle">2D Scene</span>
+        <button id="selectToolBtn" class="active">Select</button>
+        <button id="moveToolBtn">Move</button>
+        <button id="frameBtn">Frame all</button>
+        <button id="viewFrontBtn" class="view3d-only hidden">Front</button>
+        <button id="viewSideBtn" class="view3d-only hidden">Side</button>
+        <button id="viewTopBtn" class="view3d-only hidden">Top</button>
+        <button id="viewResetBtn" class="view3d-only hidden">Reset view</button>
+        <span class="top-spacer"></span>
+        <button id="tutorialBtn">Tutorial</button>
+      </div>
+
+      <div class="viewport-wrap" id="viewportWrap">
+        <canvas id="viewport2d"></canvas>
+        <div id="viewport3d"></div>
+        <div class="viewport-hint" id="viewportHint">Drag objects to move · Select an object to edit its properties</div>
+      </div>
+
+      <section class="script-panel hidden" id="scriptPanel">
+        <div class="script-tabs" id="scriptTabs"></div>
+        <div class="editor-area">
+          <div class="gutter" id="gutter">1</div>
+          <div class="code-surface" id="codeSurface">
+            <pre class="code-highlight" id="codeHighlight" aria-hidden="true"></pre>
+            <textarea class="code-editor" id="codeEditor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Flow code editor"></textarea>
+            <div class="remote-layer" id="remoteLayer"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="bottom-panel">
+        <div class="bottom-tabs">
+          <button class="active" data-bottom-tab="console">Console</button>
+          <button data-bottom-tab="errors">Problems</button>
+          <button data-bottom-tab="guide">Flow guide</button>
+          <button data-bottom-tab="about">About</button>
+        </div>
+        <div class="console-content" id="consoleContent"></div>
+      </section>
+      <div class="statusbar"><span id="statusMessage">Ready</span><span id="lineStatus">Ln 1, Col 1</span><span id="projectStatus">Flow project</span></div>
+    </section>
+
+    <aside class="right-panel" id="inspectorDrawer">
+      <div class="panel-heading"><span>INSPECTOR</span><span class="heading-actions"><button id="renameAssetBtn" class="mini-btn">Rename</button><button id="deleteAssetBtn" class="mini-btn danger">Delete</button><button class="mini-btn mobile-drawer-close" id="closeInspectorDrawer" aria-label="Close inspector">✕</button></span></div>
+      <div class="right-section" id="inspectorContent">
+        <div class="muted">Select a scene object or asset to inspect it.</div>
+      </div>
+      <div class="right-section">
+        <div class="right-title">QUICK GUIDE</div>
+        <div class="guide">
+          <p>Flow Studio combines a 2D scene, a 3D scene and the Flow script editor.</p>
+          <pre>str Name = "Nova"
+int Score = 10
+Say("Hello " + Name)
+If Score >= 10 {
+  Say("Ready")
+}</pre>
+          <p>Use the top switch to move between <code>2D</code>, <code>3D</code> and <code>Script</code>. Select objects to edit their properties.</p>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div class="modal-backdrop" id="assetModal">
+    <div class="modal">
+      <h2>Create project asset</h2>
+      <p>Choose what to add to this project. Scene objects appear in the Hierarchy; scripts appear in the script list.</p>
+      <div class="modal-grid">
+        <label class="wide">Asset type
+          <select id="assetType">
+            <option value="Cube">3D Cube</option>
+            <option value="Sphere">3D Sphere</option>
+            <option value="Plane">3D Plane</option>
+            <option value="Rectangle">2D Rectangle</option>
+            <option value="Circle">2D Circle</option>
+            <option value="Sprite">2D Sprite</option>
+            <option value="Text">2D Text</option>
+            <option value="Script">Flow Script</option>
+            <option value="Material">Material</option>
+            <option value="Folder">Folder</option>
+          </select>
+        </label>
+        <label class="wide">Name <input id="assetName" value="New Asset" maxlength="60"></label>
+        <label>Colour <input id="assetColor" type="color" value="#8f72d4"></label>
+        <label>Layer <input id="assetLayer" type="number" value="0" min="-100" max="100"></label>
+      </div>
+      <div class="modal-actions"><button id="createAssetConfirm" class="primary">Create</button><button data-close="assetModal">Cancel</button></div>
+      <div class="modal-status" id="assetModalStatus"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="devModal">
+    <div class="modal">
+      <h2>Developer Mode</h2>
+      <div id="devLockPanel">
+        <p>Enter the five-character developer code to unlock diagnostics and the custom-command workbench. This is a convenience lock only, not real security.</p>
+        <label>Developer code <input id="devCode" maxlength="5" placeholder="Five characters" autocomplete="off"></label>
+        <div class="modal-actions"><button id="unlockDevBtn" class="primary">Unlock</button><button data-close="devModal">Close</button></div>
+        <div id="devOutput" class="modal-status"></div>
+      </div>
+      <div id="devToolsPanel" class="hidden">
+        <p class="property-note">Create commands without editing Flow Studio's source. Each command name is registered with a built-in safe action, then becomes available to the Flow parser and syntax checker in this browser.</p>
+        <div class="right-section" style="padding:10px 0">
+          <div class="right-title">ADD A CUSTOM COMMAND</div>
+          <div class="modal-grid">
+            <label>Command name <input id="devCommandName" maxlength="32" value="Alert" placeholder="Alert"></label>
+            <label>Argument count
+              <select id="devCommandArgs"><option value="0">0 arguments</option><option value="1" selected>1 argument</option><option value="2">2 arguments</option><option value="3">3 arguments</option></select>
+            </label>
+            <label class="wide">Description <input id="devCommandDescription" maxlength="100" value="Shows a browser alert" placeholder="What does this command do?"></label>
+            <label class="wide">Command action
+              <select id="devCommandAction">
+                <option value="alert">Show browser alert</option>
+                <option value="prompt">Ask for text input</option>
+                <option value="console">Write to Flow Console</option>
+                <option value="warn">Write warning to console</option>
+                <option value="error">Write error to console</option>
+                <option value="status">Set the editor status</option>
+                <option value="cube">Create a 3D cube</option>
+                <option value="sphere">Create a 3D sphere</option>
+                <option value="plane">Create a 3D plane</option>
+                <option value="rect2d">Create a 2D rectangle</option>
+                <option value="circle2d">Create a 2D circle</option>
+                <option value="deleteSelected">Delete selected asset</option>
+                <option value="renameSelected">Rename selected asset</option>
+                <option value="setPosition">Set selected asset position (X,Y,Z)</option>
+                <option value="setScale">Set selected asset scale (X,Y,Z)</option>
+                <option value="setRotation">Set selected asset rotation (X,Y,Z)</option>
+                <option value="setColor">Set selected asset color</option>
+                <option value="setVisible">Set selected asset visibility</option>
+                <option value="switch2d">Switch to 2D mode</option>
+                <option value="switch3d">Switch to 3D mode</option>
+                <option value="clear">Clear the Flow Console</option>
+                <option value="sequence">Run action sequence (macro)</option>
+              </select>
+            </label>
+          </div>
+          <label class="wide" id="devSequenceWrap" style="display:none;margin-top:8px">Sequence steps (one per line)
+<textarea id="devSequenceText" rows="5" placeholder='cube($1)
+setPosition($2, $3, 0)
+setColor("#55cc88")'></textarea></label>
+<div class="property-note" id="devSequenceHelp" style="display:none">Use action(args) per line. Parameters are $1, $2, or $3 from this command. Example: cube($1) creates a cube named from argument 1. Steps run in order.</div>
+<div class="property-note" id="devCommandPreview">Usage: Alert("Hello!")</div>
+          <div class="modal-actions"><button id="addDevCommandBtn" class="primary">＋ Add command</button><button id="resetDevCommandBtn">Reset form</button></div>
+          <div id="devCommandStatus" class="modal-status" aria-live="polite"></div>
+        </div>
+        <div class="right-section" style="padding:10px 0">
+          <div class="right-title">REGISTERED CUSTOM COMMANDS <span id="devCommandCount">0</span></div>
+          <div id="devCommandList" class="guide">No custom commands yet.</div>
+        </div>
+        <div class="right-section" style="padding:10px 0">
+          <div class="right-title">HOW TO USE YOUR COMMANDS</div>
+          <div class="guide">
+            <ol>
+              <li>Choose a name, for example <code>Alert</code>.</li>
+              <li>Choose <b>Show browser alert</b> and keep the argument count at <b>1</b>.</li>
+              <li>Tap <b>Add command</b>. The command is saved in this browser.</li>
+              <li>Open Script and write <code>Alert("Hello from Flow!")</code>.</li>
+              <li>Tap <b>Check</b> to validate it, then <b>Run</b> to show the alert.</li>
+            </ol>
+            <p>Arguments are Flow expressions, so variables also work: <code>Alert(PlayerName)</code>. Custom commands are included in a .flowproj export. They are local to this browser unless you share/import a project that contains them.</p>
+            <h3>Action reference and examples</h3>
+            <p>Choose the action, set the exact argument count, then call the command with values. Values can be literal text, numbers, booleans, or existing Flow variables.</p>
+            <ul>
+              <li><code>Alert("Hello")</code> — browser popup; one argument.</li>
+              <li><code>Ask("Your name?")</code> — prompt input; one argument.</li>
+              <li><code>Print("Hello")</code>, <code>Warn("Careful")</code>, <code>ErrorMsg("Oops")</code> — console output; one or more arguments.</li>
+              <li><code>SetStatus("Building")</code> — editor status; one argument.</li>
+              <li><code>SpawnCube("Player")</code>, <code>SpawnSphere("Orb")</code>, <code>SpawnPlane("Ground")</code> — create 3D objects; one name argument.</li>
+              <li><code>SpawnRect("Panel")</code>, <code>SpawnCircle("Ball")</code> — create 2D shapes; one name argument.</li>
+              <li><code>DeletePicked()</code> — delete selected asset; zero arguments.</li>
+              <li><code>RenamePicked("Hero")</code> — rename selected asset; one argument.</li>
+              <li><code>MovePicked(10, 20, 0)</code> — set selected position; three numeric arguments.</li>
+              <li><code>ScalePicked(2, 2, 2)</code> — set selected scale; three numeric arguments.</li>
+              <li><code>RotatePicked(45)</code> — rotation in degrees; one numeric argument.</li>
+              <li><code>ColorPicked("#ff00aa")</code> — selected asset color; one hex-color argument.</li>
+              <li><code>ShowPicked(true)</code> or <code>ShowPicked(false)</code> — visibility; one boolean argument.</li>
+              <li><code>Use2D()</code>, <code>Use3D()</code> — switch workspace; zero arguments.</li>
+              <li><code>ClearLog()</code> — clear Flow Console; zero arguments.</li>
+            </ul>
+            <p>Commands are stored in this browser and travel with exported <code>.flowproj</code> projects. These actions are prebuilt engine operations; adding a brand-new engine capability still requires a trusted handler in the engine code.</p>
+          </div>
+        </div>
+        <div class="right-section" style="padding:10px 0">
+          <div class="right-title">ENGINE DIAGNOSTICS</div>
+          <div id="devDiagnostics" class="modal-status"></div>
+        </div>
+        <div class="modal-actions"><button id="lockDevBtn">Lock Developer Mode</button><button data-close="devModal">Close</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="collabModal">
+    <div class="modal">
+      <h2>Flow Rooms · Multiplayer</h2>
+      <p>Sign in with your own Supabase project, create a private-by-code room, and collaborate on the active Flow script. Your Supabase <b>publishable</b> key belongs here; never paste a secret or service-role key.</p>
+      <div class="modal-grid">
+        <label class="wide">Supabase project URL <input id="supabaseUrl" placeholder="https://your-project.supabase.co" inputmode="url"></label>
+        <label class="wide">Supabase publishable key <input id="supabaseKey" placeholder="sb_publishable_…" autocomplete="off"></label>
+        <label>Display name <input id="displayName" maxlength="28" placeholder="Your name"></label>
+        <label>Cursor colour <input id="profileColor" type="color" value="#b49aff"></label>
+        <label class="wide">Email <input id="authEmail" type="email" placeholder="you@example.com" autocomplete="username"></label>
+        <label class="wide">Password <input id="authPassword" type="password" placeholder="At least 6 characters" autocomplete="current-password"></label>
+      </div>
+      <div class="modal-actions">
+        <button id="saveBackendBtn">Save connection</button>
+        <button id="signupBtn">Create account</button>
+        <button id="signinBtn" class="primary">Sign in</button>
+        <button id="signoutBtn" class="hidden">Sign out</button>
+      </div>
+      <hr class="modal-divider">
+      <div class="modal-grid">
+        <label class="wide">Room invite code <input id="roomCode" placeholder="Enter your friend's code" maxlength="12" autocapitalize="characters"></label>
+      </div>
+      <div class="modal-actions">
+        <button id="createRoomBtn" class="good">Create room + invite code</button>
+        <button id="joinRoomBtn">Join room</button>
+        <button id="copyRoomBtn" class="hidden">Copy invite code</button>
+        <button id="leaveRoomBtn" class="hidden danger">Leave room</button>
+      </div>
+      <div class="modal-status" id="collabStatus">Not connected. Set up the Supabase project connection first.</div>
+      <div id="roomUsers" class="collab-users"></div>
+      <p class="property-note">Latency note: Flow sends edits in short batches (about 25 ms after typing) and cursor updates frequently. Actual delay depends on Wi-Fi, mobile data, distance to the Supabase region and service load; no browser app can guarantee every keystroke arrives in under 100 ms. This first shared editor is snapshot-based, so avoid typing into the exact same part of a file simultaneously.</p>
+      <div class="modal-actions"><button data-close="collabModal">Close</button></div>
+    </div>
+  </div>
+
+  <input id="filePicker" type="file" accept=".Flow,.flow,.doc_Flow,.txt,.flowproj,.json" hidden>
+  <input id="projectPicker" type="file" accept=".flowproj,.json" hidden>
+  <div id="toast" class="toast"></div>
+
+  <script>
+  'use strict';
+
+  // ------------------------------------------------------------
+  // Flow Studio: project state and shared UI helpers
+  // ------------------------------------------------------------
+  const $ = (id) => document.getElementById(id);
+  const STARTER_CODE = `// Welcome to Flow Studio!
+str Name = "Flow"
+int Score = 7
+Say("Hello, " + Name)
+If Score >= 5 {
+  Say("Your project is ready!")
+}
+`;
+  const EXAMPLE_CODE = `// Variables, decisions and loops
+str Player = "Nova"
+int Score = 3
+float Multiplier = 2.5
+bool Ready = true
+
+Score = Score + 4
+Say(Player)
+Say(Score * Multiplier)
+
+If Ready && Score >= 5 {
+  Say("Let's build!")
+} Else {
+  Say("Keep going")
+}
+
+int Count = 0
+While Count < 3 {
+  Say(Count)
+  Count = Count + 1
+}
+`;
+  const TUTORIAL_TEXT = `FLOW LANGUAGE GUIDE
+
+OUTPUT
+Say("Hello world")
+Prints a value to the Console.
+
+VARIABLES
+int Count = 7       Whole number
+float Speed = 2.5   Decimal number
+str Name = "Nova"   Text
+bool Ready = true   true or false
+
+ASSIGNMENT
+Count = Count + 1
+A variable keeps its declared type.
+
+OPERATORS
+Math: +  -  *  /  %
+Compare: ==  !=  >  <  >=  <=
+Logic: &&  ||  !
+Use parentheses to group expressions.
+
+IF / ELSE
+If Count >= 5 {
+  Say("Five or more")
+} Else {
+  Say("Less than five")
+}
+
+WHILE
+int I = 0
+While I < 3 {
+  Say(I)
+  I = I + 1
+}
+
+BLOCKS
+Braces create multi-command blocks. Without braces, If and While control exactly the next statement. Indentation is optional.
+
+COMMENTS
+// This is a comment
+
+FILES
+.Flow and .doc_Flow are supported.
+
+CUSTOM COMMANDS (NO SOURCE EDITING)
+1. Open Dev Mode and unlock it with the developer code.
+2. Enter a command name such as Alert.
+3. Choose an action (Show browser alert) and set 1 argument.
+4. Press Add command.
+5. Use it in a script:
+   Alert("Hello from my command!")
+6. Press Check, then Run.
+Custom commands are saved in this browser and included in .flowproj exports.
+Their action must be one of the engine's supported actions.
+`;
+
+  let files = {
+    'main.Flow': STARTER_CODE,
+    'example.Flow': EXAMPLE_CODE,
+    'Tutorial.doc_Flow': TUTORIAL_TEXT
+  };
+  const CUSTOM_COMMANDS_KEY = 'flow-studio-custom-commands-v1';
+  const CUSTOM_COMMAND_ACTIONS = {
+    alert: 'Show browser alert', prompt: 'Ask for text input', console: 'Write to Flow Console',
+    warn: 'Write warning to console', error: 'Write error to console', status: 'Set the editor status',
+    cube: 'Create a 3D cube', sphere: 'Create a 3D sphere', plane: 'Create a 3D plane',
+    rect2d: 'Create a 2D rectangle', circle2d: 'Create a 2D circle', deleteSelected: 'Delete selected asset',
+    renameSelected: 'Rename selected asset', setPosition: 'Set selected asset position (X,Y,Z)',
+    setScale: 'Set selected asset scale (X,Y,Z)', setRotation: 'Set selected asset rotation in degrees',
+    setColor: 'Set selected asset color', setVisible: 'Set selected asset visibility',
+    switch2d: 'Switch to 2D mode', switch3d: 'Switch to 3D mode', clear: 'Clear the Flow Console', sequence: 'Run reusable action sequence'
+  };
+  const VALID_CUSTOM_ACTIONS = Object.keys(CUSTOM_COMMAND_ACTIONS);
+  function loadCustomCommands() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CUSTOM_COMMANDS_KEY) || '[]');
+      return Array.isArray(saved) ? saved.filter(item => item && /^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(item.name) && Number.isInteger(item.args) && item.args >= 0 && item.args <= 3 && VALID_CUSTOM_ACTIONS.includes(item.action)) : [];
+    } catch { return []; }
+  }
+  let customCommands = loadCustomCommands();
+  function persistCustomCommands() {
+    try { localStorage.setItem(CUSTOM_COMMANDS_KEY, JSON.stringify(customCommands)); }
+    catch { toast('Could not save custom commands in this browser. Export your project as a backup.'); }
+  }
+  let activeFile = 'main.Flow';
+  let editorMode = '2d';
+  let bottomMode = 'console';
+  let leftMode = 'hierarchy';
+  let diagnostics = [];
+  let selectedAssetId = null;
+  let activeTool = 'select';
+  let toastTimer = null;
+  let assets = [
+    makeAsset('Cube', 'Player Cube', { x: -70, y: 10, z: 0, color: '#8f72d4' }),
+    makeAsset('Sphere', 'Orb', { x: 80, y: 40, z: 0, color: '#6abbd6' }),
+    makeAsset('Rectangle', 'Platform', { x: 0, y: -75, width: 190, height: 28, color: '#6caa8c' })
+  ];
+
+  function makeAsset(kind, name, extra = {}) {
+    return {
+      id: crypto.randomUUID ? crypto.randomUUID() : 'asset-' + Math.random().toString(36).slice(2),
+      kind, name, color: extra.color || '#8f72d4', visible: true,
+      layer: 0, tags: '', opacity: 1, rotation: 0,
+      x: 0, y: 0, z: 0, sx: 1, sy: 1, sz: 1,
+      width: 90, height: 60, radius: 35, text: 'Flow',
+      ...extra
+    };
+  }
+
+  function setStatus(message) { $('statusMessage').textContent = message; }
+  function toast(message) {
+    $('toast').textContent = message;
+    $('toast').style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $('toast').style.display = 'none', 2600);
+  }
+  function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  }
+  function setBottomMode(mode) {
+    bottomMode = mode;
+    document.querySelectorAll('[data-bottom-tab]').forEach(button => button.classList.toggle('active', button.dataset.bottomTab === mode));
+    if (mode === 'guide') {
+      $('consoleContent').textContent = TUTORIAL_TEXT;
+    } else if (mode === 'errors') {
+      renderProblems();
+    } else if (mode === 'about') {
+      $('consoleContent').textContent = 'Flow Studio\nA Unity-inspired browser prototype for the Flow language.\n\nEngines: Canvas 2D and Three.js 3D.\nCollaboration: Supabase Auth + private Realtime rooms.\nLocal projects autosave in this browser; use Project to export a backup.\n\nThis is an early prototype, not the full Unity Editor or a production-ready multiplayer code editor.';
+    }
+  }
+  function log(message, type = 'info') {
+    if (bottomMode !== 'console') setBottomMode('console');
+    const row = document.createElement('div');
+    row.className = 'console-line ' + type;
+    row.textContent = message;
+    $('consoleContent').appendChild(row);
+    $('consoleContent').scrollTop = $('consoleContent').scrollHeight;
+  }
+  function renderProblems() {
+    const target = $('consoleContent');
+    target.textContent = '';
+    if (!diagnostics.length) {
+      const row = document.createElement('div');
+      row.className = 'console-line ok';
+      row.textContent = 'No problems detected.';
+      target.appendChild(row);
+      return;
+    }
+    diagnostics.forEach(problem => {
+      const row = document.createElement('div');
+      row.className = 'console-line error';
+      row.textContent = `Line ${problem.line}, column ${problem.column || 1}: ${problem.message}`;
+      target.appendChild(row);
+    });
+  }
+  function setDiagnostics(items) {
+    diagnostics = items;
+    const linesWithErrors = new Set(items.map(item => item.line));
+    const lines = $('codeEditor').value.split('\n');
+    $('codeHighlight').innerHTML = lines.map((line, index) => {
+      const content = escapeHtml(line) || ' ';
+      return linesWithErrors.has(index + 1) ? `<span class="error-line">${content}</span>` : content;
+    }).join('\n') + '\n';
+    if (bottomMode === 'errors') renderProblems();
+  }
+  function syncEditorChrome() {
+    const editor = $('codeEditor');
+    const lines = editor.value.split('\n').length;
+    $('gutter').textContent = Array.from({ length: lines }, (_, index) => index + 1).join('\n');
+    $('gutter').scrollTop = editor.scrollTop;
+    $('codeHighlight').scrollTop = editor.scrollTop;
+    $('codeHighlight').scrollLeft = editor.scrollLeft;
+    const before = editor.value.slice(0, editor.selectionStart);
+    const row = before.split('\n');
+    $('lineStatus').textContent = `Ln ${row.length}, Col ${row[row.length - 1].length + 1}`;
+    setDiagnostics(diagnostics);
+    renderRemoteCursors();
+  }
+  function renderFileList() {
+    const target = $('fileList');
+    target.textContent = '';
+    Object.keys(files).forEach(name => {
+      const button = document.createElement('button');
+      button.className = 'tree-item' + (name === activeFile ? ' selected' : '');
+      button.innerHTML = `<span class="tree-icon">▤</span><span class="tree-name"></span>`;
+      button.querySelector('.tree-name').textContent = name;
+      button.addEventListener('click', () => openScript(name));
+      target.appendChild(button);
+    });
+  }
+  function renderAssetLists() {
+    const hierarchy = $('hierarchyList');
+    const project = $('assetList');
+    hierarchy.textContent = '';
+    project.textContent = '';
+    assets.filter(asset => !['Folder', 'Material', 'Script'].includes(asset.kind)).forEach(asset => {
+      hierarchy.appendChild(assetButton(asset));
+    });
+    assets.forEach(asset => project.appendChild(assetButton(asset)));
+    $('projectStatus').textContent = `${assets.length} assets · ${Object.keys(files).length} scripts`;
+    renderInspector();
+  }
+  function assetButton(asset) {
+    const button = document.createElement('button');
+    button.className = 'tree-item' + (asset.id === selectedAssetId ? ' selected' : '');
+    const icon = ({ Cube: '◇', Sphere: '●', Plane: '▱', Rectangle: '▰', Circle: '◉', Sprite: '▧', Text: 'T', Script: '▤', Material: '◈', Folder: '▸' })[asset.kind] || '◇';
+    const iconSpan = document.createElement('span');
+    iconSpan.className = 'tree-icon';
+    iconSpan.textContent = icon;
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'tree-name';
+    nameSpan.textContent = asset.name;
+    button.append(iconSpan, nameSpan);
+    button.addEventListener('click', () => selectAsset(asset.id));
+    return button;
+  }
+  function openScript(name) {
+    if (!(name in files)) return;
+    activeFile = name;
+    $('codeEditor').value = files[name];
+    $('lineStatus').textContent = 'Ln 1, Col 1';
+    $('centerTitle').textContent = name;
+    setDiagnostics([]);
+    syncEditorChrome();
+    renderFileList();
+    switchMode('script');
+    setStatus('Opened ' + name);
+    if (roomChannel) { lastSharedText = $('codeEditor').value; broadcastDocument(); }
+  }
+  function saveActiveFile() {
+    files[activeFile] = $('codeEditor').value;
+    const blob = new Blob([files[activeFile]], { type: 'text/plain;charset=utf-8' });
+    downloadBlob(blob, activeFile);
+    setStatus('Saved ' + activeFile);
+  }
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function saveProject() {
+    files[activeFile] = $('codeEditor').value;
+    const project = {
+      format: 'FlowStudioProject', version: 1, savedAt: new Date().toISOString(),
+      activeFile, files, assets, customCommands
+    };
+    downloadBlob(new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' }), 'FlowProject.flowproj');
+    setStatus('Project exported');
+  }
+  async function openPickedFile(file) {
+    if (!file) return;
+    const content = await file.text();
+    if (file.name.toLowerCase().endsWith('.flowproj') || file.name.toLowerCase().endsWith('.json')) {
+      try {
+        const project = JSON.parse(content);
+        if (project.format !== 'FlowStudioProject' || !project.files || !Array.isArray(project.assets)) throw new Error('This is not a Flow Studio project file.');
+        files = project.files;
+        assets = project.assets;
+        if (Array.isArray(project.customCommands)) customCommands = project.customCommands.filter(item => item && /^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(item.name) && Number.isInteger(item.args) && item.args >= 0 && item.args <= 3 && VALID_CUSTOM_ACTIONS.includes(item.action));
+        persistCustomCommands();
+        activeFile = project.activeFile in files ? project.activeFile : Object.keys(files)[0];
+        renderAssetLists();
+        renderFileList();
+        openScript(activeFile);
+        toast('Project imported');
+      } catch (error) { toast('Could not open project: ' + error.message); }
+    } else {
+      let name = file.name;
+      if (!/\.(flow|doc_flow|txt)$/i.test(name)) name += '.Flow';
+      files[name] = content;
+      openScript(name);
+      renderFileList();
+    }
+  }
+  function switchMode(mode) {
+    editorMode = mode;
+    $('mode2d').classList.toggle('active', mode === '2d');
+    $('mode3d').classList.toggle('active', mode === '3d');
+    $('modeScript').classList.toggle('active', mode === 'script');
+    $('viewportWrap').classList.toggle('hidden', mode === 'script');
+    $('scriptPanel').classList.toggle('hidden', mode !== 'script');
+    $('viewport2d').style.display = mode === '2d' ? 'block' : 'none';
+    $('viewport3d').style.display = mode === '3d' ? 'block' : 'none';
+    $('centerTitle').textContent = mode === '2d' ? '2D Scene' : mode === '3d' ? '3D Scene' : activeFile;
+    $('viewportHint').textContent = mode === '2d' ? 'Drag objects to move · Select an object to edit its properties' : 'Drag to orbit · Scroll or pinch to zoom · Select a mesh to inspect it';
+    document.querySelectorAll('.view3d-only').forEach(button => button.classList.toggle('hidden', mode !== '3d'));
+    if (mode === '2d') resize2D();    if (mode === '3d') {
+      init3DEngine();
+      requestAnimationFrame(() => { resize3D(); if (threeState.ready) threeState.renderer.render(threeState.scene, threeState.camera); });
+    }
+    setStatus(mode === 'script' ? 'Editing ' + activeFile : mode.toUpperCase() + ' engine');
+  }
+
+  // ------------------------------------------------------------
+  // Assets: create, rename, delete and customize properties
+  // ------------------------------------------------------------
+  function openAssetModal() {
+    $('assetModalStatus').textContent = '';
+    $('assetName').value = 'New Asset';
+    $('assetModal').classList.add('open');
+  }
+  function createAsset() {
+    const kind = $('assetType').value;
+    const name = $('assetName').value.trim() || `New ${kind}`;
+    const color = $('assetColor').value;
+    const layer = Number($('assetLayer').value) || 0;
+    if (kind === 'Script') {
+      let filename = name;
+      if (!/\.flow$/i.test(filename)) filename += '.Flow';
+      if (files[filename]) { $('assetModalStatus').textContent = 'A file with that name already exists.'; return; }
+      files[filename] = '// New Flow script\nSay("Hello from ' + name.replace(/"/g, '') + '")\n';
+      const scriptAsset = makeAsset('Script', filename, { color, layer });
+      assets.push(scriptAsset);
+      renderAssetLists(); renderFileList(); openScript(filename);
+    } else {
+      const asset = makeAsset(kind, name, { color, layer });
+      if (kind === 'Material' || kind === 'Folder') asset.visible = true;
+      assets.push(asset);
+      selectAsset(asset.id);
+    }
+    $('assetModal').classList.remove('open');
+    renderAssetLists();
+    draw2D();
+    if (threeState.ready) syncThreeObjects();
+    if (roomChannel) broadcastScene();
+    toast(`${name} created`);
+  }
+  function selectAsset(id) {
+    selectedAssetId = id;
+    const asset = assets.find(item => item.id === id);
+    if (asset && ['Cube', 'Sphere', 'Plane', 'Rectangle', 'Circle', 'Sprite', 'Text'].includes(asset.kind)) {
+      if (asset.kind === 'Cube' || asset.kind === 'Sphere' || asset.kind === 'Plane') switchMode('3d');
+      else switchMode('2d');
+    }
+    renderAssetLists();
+    draw2D();
+    if (threeState.ready) syncThreeObjects();
+  }
+  function selectedAsset() { return assets.find(asset => asset.id === selectedAssetId) || null; }
+  function renderInspector() {
+    const asset = selectedAsset();
+    const root = $('inspectorContent');
+    root.textContent = '';
+    $('deleteAssetBtn').disabled = !asset;
+    if (!asset) {
+      root.textContent = 'Select a scene object or asset to inspect it.';
+      return;
+    }
+    const form = document.createElement('div');
+    form.className = 'inspector-grid';
+    form.innerHTML = `
+      <label class="wide">Name <input id="pName" maxlength="60"></label>
+      <label>Type <input id="pType" disabled></label>
+      <label>Layer <input id="pLayer" type="number" min="-100" max="100"></label>
+      <label class="wide">Tags <input id="pTags" placeholder="player, environment"></label>
+      <label>Colour <input id="pColor" type="color"></label>
+      <label>Opacity <input id="pOpacity" type="number" min="0" max="1" step="0.05"></label>
+      <div class="wide toggle-row"><span>Visible / enabled</span><input id="pVisible" type="checkbox"></div>
+      <div class="wide" id="transformFields">
+        <div class="right-title">TRANSFORM</div>
+        <div class="inspector-grid">
+          <label>Position X <input id="pX" type="number" step="1"></label>
+          <label>Position Y <input id="pY" type="number" step="1"></label>
+          <label>Position Z <input id="pZ" type="number" step="1"></label>
+          <label>Rotation <input id="pRotation" type="number" step="1"></label>
+          <label>Scale X <input id="pSX" type="number" step="0.1"></label>
+          <label>Scale Y <input id="pSY" type="number" step="0.1"></label>
+          <label>Scale Z <input id="pSZ" type="number" step="0.1"></label>
+          <label>Width <input id="pWidth" type="number" step="1"></label>
+          <label>Height <input id="pHeight" type="number" step="1"></label>
+          <label>Radius <input id="pRadius" type="number" step="1"></label>
+        </div>
+      </div>
+      <div class="property-note wide">Properties are stored in this browser project. Export the project to keep your edits in a .flowproj file.</div>
+    `;
+    root.appendChild(form);
+    const set = (id, value) => { const node = $(id); if (node) node.value = value; };
+    set('pName', asset.name); $('pName').disabled = asset.kind === 'Script'; set('pType', asset.kind); set('pLayer', asset.layer); set('pTags', asset.tags);
+    set('pColor', asset.color); set('pOpacity', asset.opacity); $('pVisible').checked = !!asset.visible;
+    set('pX', asset.x); set('pY', asset.y); set('pZ', asset.z); set('pRotation', asset.rotation);
+    set('pSX', asset.sx); set('pSY', asset.sy); set('pSZ', asset.sz);
+    set('pWidth', asset.width); set('pHeight', asset.height); set('pRadius', asset.radius);
+    const update = (id, property, convert = value => value) => $(id).addEventListener('change', event => {
+      asset[property] = convert(event.target.type === 'checkbox' ? event.target.checked : event.target.value);
+      if (property === 'name') renderAssetLists();
+      draw2D();
+      if (threeState.ready) syncThreeObjects();
+      if (roomChannel) broadcastScene();
+    });
+    update('pName', 'name', value => value.trim() || asset.name);
+    update('pLayer', 'layer', Number); update('pTags', 'tags'); update('pColor', 'color');
+    update('pOpacity', 'opacity', value => Math.max(0, Math.min(1, Number(value))));
+    update('pVisible', 'visible', Boolean);
+    for (const [id, property] of [['pX','x'],['pY','y'],['pZ','z'],['pRotation','rotation'],['pSX','sx'],['pSY','sy'],['pSZ','sz'],['pWidth','width'],['pHeight','height'],['pRadius','radius']]) update(id, property, Number);
+  }
+  function deleteSelectedAsset() {
+    const asset = selectedAsset();
+    if (!asset) return;
+    if (asset.kind === 'Script') delete files[asset.name];
+    assets = assets.filter(item => item.id !== asset.id);
+    selectedAssetId = null;
+    renderAssetLists(); renderFileList(); draw2D();
+    if (threeState.ready) syncThreeObjects();
+    if (roomChannel) broadcastScene();
+    toast(asset.name + ' deleted');
+  }
+  function renameSelectedAsset() {
+    const asset = selectedAsset();
+    if (!asset) return;
+    const oldName = asset.name;
+    const next = prompt('Rename asset:', oldName);
+    if (!next || !next.trim()) return;
+    asset.name = next.trim();
+    if (asset.kind === 'Script' && oldName in files) {
+      const newName = asset.name.endsWith('.Flow') || asset.name.endsWith('.doc_Flow') ? asset.name : asset.name + '.Flow';
+      if (files[newName] && newName !== oldName) { asset.name = oldName; toast('A script with that name already exists.'); return; }
+      files[newName] = files[oldName]; delete files[oldName]; asset.name = newName;
+      if (activeFile === oldName) { activeFile = newName; $('centerTitle').textContent = newName; }
+      renderFileList();
+    }
+    renderAssetLists();
+    if (roomChannel) broadcastScene();
+  }
+
+  // ------------------------------------------------------------
+  // 2D engine: Canvas renderer and pointer-based object movement
+  // ------------------------------------------------------------
+  const canvas2d = $('viewport2d');
+  const ctx2d = canvas2d.getContext('2d');
+  let drag2d = null;
+  function resize2D() {
+    const rect = $('viewportWrap').getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas2d.width = Math.max(1, Math.floor(rect.width * dpr));
+    canvas2d.height = Math.max(1, Math.floor(rect.height * dpr));
+    canvas2d.style.width = rect.width + 'px'; canvas2d.style.height = rect.height + 'px';
+    ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw2D();
+  }
+  function objectBounds2D(asset) {
+    const cx = canvas2d.clientWidth / 2 + Number(asset.x || 0);
+    const cy = canvas2d.clientHeight / 2 - Number(asset.y || 0);
+    const width = Number(asset.width || 80);
+    const height = Number(asset.height || 60);
+    return { cx, cy, width, height };
+  }
+  function draw2D() {
+    if (!ctx2d || !canvas2d.width) return;
+    const width = canvas2d.clientWidth, height = canvas2d.clientHeight;
+    ctx2d.clearRect(0, 0, width, height);
+    ctx2d.fillStyle = '#171521'; ctx2d.fillRect(0, 0, width, height);
+    ctx2d.save(); ctx2d.strokeStyle = '#292538'; ctx2d.lineWidth = 1;
+    for (let x = (width / 2) % 25; x < width; x += 25) { ctx2d.beginPath(); ctx2d.moveTo(x, 0); ctx2d.lineTo(x, height); ctx2d.stroke(); }
+    for (let y = (height / 2) % 25; y < height; y += 25) { ctx2d.beginPath(); ctx2d.moveTo(0, y); ctx2d.lineTo(width, y); ctx2d.stroke(); }
+    ctx2d.strokeStyle = '#625878'; ctx2d.beginPath(); ctx2d.moveTo(width / 2, 0); ctx2d.lineTo(width / 2, height); ctx2d.moveTo(0, height / 2); ctx2d.lineTo(width, height / 2); ctx2d.stroke(); ctx2d.restore();
+    assets.filter(asset => asset.visible && ['Rectangle','Circle','Sprite','Text'].includes(asset.kind)).forEach(asset => {
+      const { cx, cy, width: w, height: h } = objectBounds2D(asset);
+      ctx2d.save(); ctx2d.translate(cx, cy); ctx2d.rotate(Number(asset.rotation || 0) * Math.PI / 180);
+      ctx2d.globalAlpha = Math.max(0, Math.min(1, Number(asset.opacity ?? 1)));
+      ctx2d.fillStyle = asset.color;
+      if (asset.kind === 'Circle') { ctx2d.beginPath(); ctx2d.arc(0, 0, Number(asset.radius || 35), 0, Math.PI * 2); ctx2d.fill(); }
+      else if (asset.kind === 'Text') { ctx2d.font = 'bold 22px system-ui'; ctx2d.textAlign = 'center'; ctx2d.textBaseline = 'middle'; ctx2d.fillText(asset.text || asset.name, 0, 0); }
+      else { ctx2d.fillRect(-w / 2, -h / 2, w, h); }
+      if (asset.id === selectedAssetId) {
+        ctx2d.globalAlpha = 1; ctx2d.strokeStyle = '#ffffff'; ctx2d.lineWidth = 2; ctx2d.setLineDash([5, 4]);
+        if (asset.kind === 'Circle') { ctx2d.beginPath(); ctx2d.arc(0, 0, Number(asset.radius || 35) + 5, 0, Math.PI * 2); ctx2d.stroke(); }
+        else ctx2d.strokeRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8);
+      }
+      ctx2d.restore();
+    });
+  }
+  function hitTest2D(x, y) {
+    const candidates = assets.filter(asset => asset.visible && ['Rectangle','Circle','Sprite','Text'].includes(asset.kind)).reverse();
+    for (const asset of candidates) {
+      const bounds = objectBounds2D(asset);
+      if (asset.kind === 'Circle') {
+        const dx = x - bounds.cx, dy = y - bounds.cy;
+        if (Math.hypot(dx, dy) <= Number(asset.radius || 35) + 5) return asset;
+      } else if (Math.abs(x - bounds.cx) <= bounds.width / 2 + 5 && Math.abs(y - bounds.cy) <= bounds.height / 2 + 5) return asset;
+    }
+    return null;
+  }
+  canvas2d.addEventListener('pointerdown', event => {
+    if (editorMode !== '2d') return;
+    const rect = canvas2d.getBoundingClientRect();
+    const x = event.clientX - rect.left, y = event.clientY - rect.top;
+    const asset = hitTest2D(x, y);
+    if (asset) {
+      selectAsset(asset.id);
+      if (activeTool === 'move') {
+        drag2d = { id: asset.id, startX: x, startY: y, assetX: asset.x, assetY: asset.y };
+        canvas2d.setPointerCapture(event.pointerId);
+      }
+    } else { selectedAssetId = null; renderAssetLists(); }
+    draw2D();
+  });
+  canvas2d.addEventListener('pointermove', event => {
+    if (!drag2d) return;
+    const asset = assets.find(item => item.id === drag2d.id);
+    if (!asset) return;
+    const rect = canvas2d.getBoundingClientRect();
+    asset.x = drag2d.assetX + event.clientX - rect.left - drag2d.startX;
+    asset.y = drag2d.assetY - (event.clientY - rect.top - drag2d.startY);
+    draw2D();
+    if (roomChannel) scheduleSceneBroadcast();
+  });
+  canvas2d.addEventListener('pointerup', () => { if (drag2d) renderInspector(); drag2d = null; });
+  canvas2d.addEventListener('pointercancel', () => { drag2d = null; });
+
+  // ------------------------------------------------------------
+  // 3D engine: Three.js scene, camera, controls and object meshes
+  // ------------------------------------------------------------
+  const threeState = { ready: false, loading: false, error: '', THREE: null, renderer: null, scene: null, camera: null, controls: null, meshes: new Map(), resizeObserver: null, animationId: 0 };
+  async function init3DEngine() {
+    if (threeState.ready || threeState.loading) return;
+    threeState.loading = true;
+    $('viewportHint').textContent = 'Loading the 3D engine…';
+    try {
+      const [THREE, controlsModule] = await Promise.all([
+        import('https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js'),
+        import('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/controls/OrbitControls.js')
+      ]);
+      threeState.THREE = THREE;
+      const host = $('viewport3d');
+      const scene = new THREE.Scene(); scene.background = new THREE.Color('#171521');
+      const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1000);
+      // Flow's 3D world uses Y-up consistently (X left/right, Y up, Z depth).
+      camera.up.set(0, 1, 0);
+      camera.position.set(8, 6, 9);
+      camera.lookAt(0, 0, 0);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.domElement.style.display = 'block';
+      renderer.domElement.style.width = '100%';
+      renderer.domElement.style.height = '100%';
+      renderer.domElement.style.touchAction = 'none';
+      renderer.domElement.style.userSelect = 'none';
+      renderer.domElement.style.webkitUserSelect = 'none';
+      host.replaceChildren(renderer.domElement);
+      const controls = new controlsModule.OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 0, 0);
+      controls.enableRotate = true;
+      controls.enablePan = true;
+      controls.enableZoom = true;
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.rotateSpeed = 1.0;
+      controls.zoomSpeed = 1.0;
+      controls.panSpeed = 1.0;
+      // Pan along the XZ ground plane rather than locking to a tilted screen axis.
+      controls.screenSpacePanning = false;
+      controls.minDistance = 1.2;
+      controls.maxDistance = 250;
+      // Permit a full orbit; avoid the exact poles where the camera can flip.
+      controls.minPolarAngle = THREE.MathUtils.degToRad(0.5);
+      controls.maxPolarAngle = THREE.MathUtils.degToRad(179.5);
+      controls.minAzimuthAngle = -Infinity;
+      controls.maxAzimuthAngle = Infinity;
+      controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
+      controls.mouseButtons.MIDDLE = THREE.MOUSE.DOLLY;
+      controls.mouseButtons.RIGHT = THREE.MOUSE.PAN;
+      controls.touches.ONE = THREE.TOUCH.ROTATE;
+      controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+      controls.target.set(0, 0, 0);
+      controls.update();
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x4c405f, 2));
+      const keyLight = new THREE.DirectionalLight(0xffffff, 2.2); keyLight.position.set(5, 9, 6); scene.add(keyLight);
+      const grid = new THREE.GridHelper(20, 20, 0x695b83, 0x393247); scene.add(grid);
+      const axes = new THREE.AxesHelper(2); scene.add(axes);
+      threeState.scene = scene; threeState.camera = camera; threeState.renderer = renderer; threeState.controls = controls;
+      renderer.domElement.addEventListener('pointerdown', pick3DObject);
+      threeState.resizeObserver = new ResizeObserver(resize3D);
+      threeState.resizeObserver.observe(host);
+      threeState.ready = true; threeState.loading = false;
+      syncThreeObjects(); resize3D(); animate3D();
+      $('viewportHint').textContent = 'Drag with one finger to orbit · Pinch with two fingers to zoom/pan · Use view buttons to reset';
+      setStatus('3D engine ready');
+    } catch (error) {
+      threeState.loading = false; threeState.error = error.message;
+      $('viewportHint').textContent = '3D engine could not load. Check your internet connection and reload the page.';
+      log('3D engine error: ' + error.message, 'error');
+      setStatus('3D engine unavailable');
+    }
+  }
+  function resize3D() {
+    if (!threeState.ready) return;
+    const host = $('viewport3d');
+    const width = Math.max(1, host.clientWidth), height = Math.max(1, host.clientHeight);
+    threeState.camera.aspect = width / height; threeState.camera.updateProjectionMatrix();
+    threeState.renderer.setSize(width, height, false);
+  }
+  function set3DView(direction) {
+    if (!threeState.ready) return;
+    const THREE = threeState.THREE;
+    const target = threeState.controls.target.clone();
+    const currentDistance = threeState.camera.position.distanceTo(target);
+    const distance = Math.min(80, Math.max(9, currentDistance || 12));
+    const offsets = {
+      front: new THREE.Vector3(0, distance * 0.08, distance),
+      side: new THREE.Vector3(distance, distance * 0.08, 0),
+      top: new THREE.Vector3(0, distance, distance * 0.002),
+      reset: new THREE.Vector3(distance * 0.72, distance * 0.58, distance * 0.72)
+    };
+    const offset = offsets[direction] || offsets.reset;
+    // Keep Y-up for every view. This prevents the orbit axis changing after Top/Front/Side.
+    threeState.camera.up.set(0, 1, 0);
+    threeState.camera.position.copy(target).add(offset);
+    threeState.camera.lookAt(target);
+    threeState.controls.target.copy(target);
+    threeState.controls.update();
+    resize3D();
+  }
+
+  function animate3D() {
+    if (!threeState.ready) return;
+    threeState.animationId = requestAnimationFrame(animate3D);
+    threeState.controls.update();
+    threeState.renderer.render(threeState.scene, threeState.camera);
+  }
+  function makeMesh(asset) {
+    const THREE = threeState.THREE;
+    let geometry;
+    if (asset.kind === 'Sphere') geometry = new THREE.SphereGeometry(.7, 32, 20);
+    else if (asset.kind === 'Plane') geometry = new THREE.BoxGeometry(2.2, .12, 2.2);
+    else geometry = new THREE.BoxGeometry(1.4, 1.4, 1.4);
+    const material = new THREE.MeshStandardMaterial({ color: asset.color, roughness: .65, metalness: .08, transparent: asset.opacity < 1, opacity: asset.opacity });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(Number(asset.x) / 55, Number(asset.y) / 55, Number(asset.z) / 55);
+    mesh.scale.set(Number(asset.sx || 1), Number(asset.sy || 1), Number(asset.sz || 1));
+    mesh.rotation.y = Number(asset.rotation || 0) * Math.PI / 180;
+    mesh.visible = !!asset.visible;
+    mesh.userData.assetId = asset.id;
+    mesh.name = asset.name;
+    return mesh;
+  }
+  function syncThreeObjects() {
+    if (!threeState.ready) return;
+    const eligible = assets.filter(asset => ['Cube','Sphere','Plane'].includes(asset.kind));
+    const eligibleIds = new Set(eligible.map(asset => asset.id));
+    for (const [id, mesh] of threeState.meshes) {
+      if (!eligibleIds.has(id)) { threeState.scene.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); threeState.meshes.delete(id); }
+    }
+    eligible.forEach(asset => {
+      let mesh = threeState.meshes.get(asset.id);
+      if (!mesh) { mesh = makeMesh(asset); threeState.meshes.set(asset.id, mesh); threeState.scene.add(mesh); }
+      mesh.name = asset.name; mesh.position.set(Number(asset.x)/55, Number(asset.y)/55, Number(asset.z)/55);
+      mesh.scale.set(Number(asset.sx||1), Number(asset.sy||1), Number(asset.sz||1));
+      mesh.rotation.y = Number(asset.rotation||0) * Math.PI / 180;
+      mesh.visible = !!asset.visible; mesh.material.color.set(asset.color);
+      mesh.material.opacity = Number(asset.opacity ?? 1); mesh.material.transparent = mesh.material.opacity < 1;
+      mesh.material.needsUpdate = true;
+      mesh.material.emissive.set(asset.id === selectedAssetId ? '#24134a' : '#000000');
+    });
+  }
+  function pick3DObject(event) {
+    if (!threeState.ready) return;
+    const THREE = threeState.THREE;
+    const rect = threeState.renderer.domElement.getBoundingClientRect();
+    const mouse = new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+    const raycaster = new THREE.Raycaster(); raycaster.setFromCamera(mouse, threeState.camera);
+    const hits = raycaster.intersectObjects(Array.from(threeState.meshes.values()), false);
+    if (hits.length) selectAsset(hits[0].object.userData.assetId);
+  }
+
+  // ------------------------------------------------------------
+  // Flow parser and interpreter: variables, expressions, If/Else, While
+  // ------------------------------------------------------------
+  class FlowError extends Error {
+    constructor(message, line = 1, column = 1) { super(message); this.name = 'FlowError'; this.line = line; this.column = column; }
+  }
+  function removeComment(line) {
+    let quoted = false, escaped = false;
+    for (let i = 0; i < line.length - 1; i++) {
+      const char = line[i];
+      if (quoted) {
+        if (escaped) escaped = false;
+        else if (char === '\\') escaped = true;
+        else if (char === '"') quoted = false;
+      } else if (char === '"') quoted = true;
+      else if (char === '/' && line[i + 1] === '/') return line.slice(0, i);
+    }
+    return line;
+  }
+  function tokenizeLines(source) {
+    const tokens = [];
+    source.split(/\r?\n/).forEach((raw, index) => {
+      const line = removeComment(raw);
+      let part = '', quoted = false, escaped = false;
+      const pushPart = () => { const value = part.trim(); if (value) tokens.push({ type: 'line', value, line: index + 1 }); part = ''; };
+      for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+        if (quoted) {
+          part += char;
+          if (escaped) escaped = false;
+          else if (char === '\\') escaped = true;
+          else if (char === '"') quoted = false;
+        } else if (char === '"') { quoted = true; part += char; }
+        else if (char === '{') { pushPart(); tokens.push({ type: 'open', line: index + 1 }); }
+        else if (char === '}') { pushPart(); tokens.push({ type: 'close', line: index + 1 }); }
+        else part += char;
+      }
+      pushPart();
+    });
+    return tokens;
+  }
+  function splitCommandArguments(source, line) {
+    if (!source.trim()) return [];
+    const parts = [];
+    let start = 0, depth = 0, quoted = false, escaped = false;
+    for (let i = 0; i < source.length; i++) {
+      const char = source[i];
+      if (quoted) {
+        if (escaped) escaped = false;
+        else if (char === '\\') escaped = true;
+        else if (char === '"') quoted = false;
+        continue;
+      }
+      if (char === '"') { quoted = true; continue; }
+      if (char === '(') depth++;
+      else if (char === ')') depth--;
+      else if (char === ',' && depth === 0) {
+        const part = source.slice(start, i).trim();
+        if (!part) throw new FlowError('Command arguments cannot be empty.', line, i + 1);
+        parts.push(part); start = i + 1;
+      }
+      if (depth < 0) throw new FlowError('Unbalanced parentheses in command arguments.', line, i + 1);
+    }
+    if (quoted) throw new FlowError('Unclosed text string in command arguments.', line, source.length);
+    if (depth !== 0) throw new FlowError('Unbalanced parentheses in command arguments.', line, source.length);
+    const last = source.slice(start).trim();
+    if (!last) throw new FlowError('Command arguments cannot be empty.', line, source.length);
+    parts.push(last);
+    return parts;
+  }
+
+  class FlowParser {
+    constructor(source) { this.tokens = tokenizeLines(source); this.index = 0; }
+    peek() { return this.tokens[this.index]; }
+    take() { return this.tokens[this.index++]; }
+    parse() {
+      const nodes = this.parseSequence(false);
+      if (this.index < this.tokens.length) {
+        const token = this.peek();
+        throw new FlowError(token.type === 'close' ? 'Unexpected closing brace.' : 'Unexpected token.', token.line);
+      }
+      return nodes;
+    }
+    parseBody(ownerLine) {
+      const next = this.peek();
+      if (!next) throw new FlowError('Expected a statement after this block header.', ownerLine);
+      if (next.type === 'open') {
+        this.take();
+        const body = this.parseSequence(true);
+        const close = this.peek();
+        if (!close || close.type !== 'close') throw new FlowError('Missing closing brace.', ownerLine);
+        this.take();
+        return body;
+      }
+      if (next.type === 'close') throw new FlowError('Expected a statement before closing brace.', next.line);
+      return [this.parseStatement()];
+    }
+    parseSequence(stopAtClose) {
+      const nodes = [];
+      while (this.index < this.tokens.length) {
+        const token = this.peek();
+        if (token.type === 'close') {
+          if (stopAtClose) break;
+          throw new FlowError('Unexpected closing brace.', token.line);
+        }
+        if (token.type === 'open') throw new FlowError('A block must follow If, Else or While.', token.line);
+        nodes.push(this.parseStatement());
+      }
+      return nodes;
+    }
+    parseStatement() {
+      const token = this.take();
+      const text = token.value;
+      let match = text.match(/^If\s+(.+)$/i);
+      if (match) {
+        const body = this.parseBody(token.line);
+        let otherwise = [];
+        const next = this.peek();
+        if (next && next.type === 'line' && /^Else\s*$/i.test(next.value)) {
+          const elseToken = this.take();
+          otherwise = this.parseBody(elseToken.line);
+        }
+        return { type: 'if', expression: match[1], body, otherwise, line: token.line };
+      }
+      match = text.match(/^While\s+(.+)$/i);
+      if (match) return { type: 'while', expression: match[1], body: this.parseBody(token.line), line: token.line };
+      if (/^Else\s*$/i.test(text)) throw new FlowError('Else does not have a matching If.', token.line);
+      match = text.match(/^(int|float|str|bool)\s+([A-Za-z_]\w*)\s*=\s*(.+)$/);
+      if (match) return { type: 'declare', dataType: match[1], name: match[2], expression: match[3], line: token.line };
+      match = text.match(/^([A-Za-z_]\w*)\s*=\s*(.+)$/);
+      if (match) return { type: 'assign', name: match[1], expression: match[2], line: token.line };
+      match = text.match(/^Say\s*\(([\s\S]*)\)\s*$/i);
+      if (match) return { type: 'say', expression: match[1], line: token.line };
+      match = text.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*\(([\s\S]*)\)\s*$/);
+      if (match) return { type: 'command', name: match[1], arguments: splitCommandArguments(match[2], token.line), line: token.line };
+      throw new FlowError('Unknown statement: ' + text, token.line);
+    }
+  }
+
+  class ExpressionParser {
+    constructor(source, variables, line) {
+      this.source = source; this.variables = variables; this.line = line; this.tokens = this.lex(source); this.index = 0;
+    }
+    lex(source) {
+      const tokens = [];
+      let index = 0;
+      while (index < source.length) {
+        if (/\s/.test(source[index])) { index++; continue; }
+        const rest = source.slice(index);
+        const number = rest.match(/^\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/);
+        if (number) { tokens.push({ type: 'number', value: Number(number[0]) }); index += number[0].length; continue; }
+        const identifier = rest.match(/^[A-Za-z_]\w*/);
+        if (identifier) { tokens.push({ type: 'identifier', value: identifier[0] }); index += identifier[0].length; continue; }
+        if (source[index] === '"') {
+          let end = index + 1, escaped = false;
+          for (; end < source.length; end++) {
+            if (escaped) escaped = false;
+            else if (source[end] === '\\') escaped = true;
+            else if (source[end] === '"') break;
+          }
+          if (end >= source.length) throw new FlowError('Unclosed text string.', this.line, index + 1);
+          const raw = source.slice(index, end + 1);
+          let value;
+          try { value = JSON.parse(raw); } catch { throw new FlowError('Invalid text string.', this.line, index + 1); }
+          tokens.push({ type: 'string', value }); index = end + 1; continue;
+        }
+        const operator = rest.match(/^(==|!=|>=|<=|&&|\|\||[()+\-*/%!<>])/);
+        if (operator) { tokens.push({ type: 'operator', value: operator[0] }); index += operator[0].length; continue; }
+        throw new FlowError('Unexpected character in expression: ' + source[index], this.line, index + 1);
+      }
+      return tokens;
+    }
+    peek(value) { const token = this.tokens[this.index]; return value === undefined ? token : token?.value === value; }
+    take() { return this.tokens[this.index++]; }
+    expect(value) { if (!this.peek(value)) throw new FlowError(`Expected '${value}'.`, this.line); return this.take(); }
+    parse() {
+      if (!this.tokens.length) throw new FlowError('Expected an expression.', this.line);
+      const value = this.parseOr();
+      if (this.index < this.tokens.length) throw new FlowError('Unexpected token in expression: ' + this.peek().value, this.line);
+      return value;
+    }
+    parseOr() { let value = this.parseAnd(); while (this.peek('||')) { this.take(); const right = this.parseAnd(); value = Boolean(value) || Boolean(right); } return value; }
+    parseAnd() { let value = this.parseEquality(); while (this.peek('&&')) { this.take(); const right = this.parseEquality(); value = Boolean(value) && Boolean(right); } return value; }
+    parseEquality() { let value = this.parseCompare(); while (this.peek('==') || this.peek('!=')) { const op = this.take().value; const right = this.parseCompare(); value = op === '==' ? value === right : value !== right; } return value; }
+    parseCompare() {
+      let value = this.parseAdd();
+      while (['>','<','>=','<='].includes(this.peek()?.value)) {
+        const op = this.take().value, right = this.parseAdd();
+        if (typeof value !== typeof right || !['number','string'].includes(typeof value)) throw new FlowError('Comparison needs two numbers or two text values.', this.line);
+        value = op === '>' ? value > right : op === '<' ? value < right : op === '>=' ? value >= right : value <= right;
+      }
+      return value;
+    }
+    parseAdd() {
+      let value = this.parseMultiply();
+      while (this.peek('+') || this.peek('-')) {
+        const op = this.take().value, right = this.parseMultiply();
+        if (op === '+' && (typeof value === 'string' || typeof right === 'string')) value = String(value) + String(right);
+        else { this.requireNumbers(value, right); value = op === '+' ? value + right : value - right; }
+      }
+      return value;
+    }
+    parseMultiply() {
+      let value = this.parseUnary();
+      while (['*','/','%'].includes(this.peek()?.value)) {
+        const op = this.take().value, right = this.parseUnary(); this.requireNumbers(value, right);
+        if ((op === '/' || op === '%') && right === 0) throw new FlowError('Cannot divide by zero.', this.line);
+        value = op === '*' ? value * right : op === '/' ? value / right : value % right;
+      }
+      return value;
+    }
+    parseUnary() {
+      if (this.peek('!')) { this.take(); return !this.parseUnary(); }
+      if (this.peek('-')) { this.take(); const value = this.parseUnary(); if (typeof value !== 'number') throw new FlowError('Unary minus needs a number.', this.line); return -value; }
+      if (this.peek('+')) { this.take(); const value = this.parseUnary(); if (typeof value !== 'number') throw new FlowError('Unary plus needs a number.', this.line); return value; }
+      return this.parsePrimary();
+    }
+    parsePrimary() {
+      const token = this.take();
+      if (!token) throw new FlowError('Unexpected end of expression.', this.line);
+      if (token.type === 'number' || token.type === 'string') return token.value;
+      if (token.type === 'identifier') {
+        if (token.value === 'true') return true;
+        if (token.value === 'false') return false;
+        // Ask(prompt) is a value-returning expression. During syntax checking it
+        // returns an empty string without opening a prompt; during Run it prompts.
+        if (token.value.toLowerCase() === 'ask') {
+          this.expect('(');
+          const promptValue = this.parseOr();
+          this.expect(')');
+          if (typeof promptValue !== 'string') throw new FlowError('Ask() prompt must be text.', this.line);
+          if (!this.variables.__flowExecute) return '';
+          if (typeof window.prompt !== 'function') throw new FlowError('Text input is unavailable in this browser.', this.line);
+          const response = window.prompt(promptValue);
+          return response === null ? '' : response;
+        }
+        if (!Object.prototype.hasOwnProperty.call(this.variables, token.value)) throw new FlowError('Unknown variable: ' + token.value, this.line);
+        return this.variables[token.value].value;
+      }
+      if (token.value === '(') { const value = this.parseOr(); this.expect(')'); return value; }
+      throw new FlowError('Unexpected token: ' + token.value, this.line);
+    }
+    requireNumbers(left, right) {
+      if (typeof left !== 'number' || typeof right !== 'number') throw new FlowError('This operator needs number values.', this.line);
+    }
+  }
+  function evaluateExpression(expression, variables, line) {
+    return new ExpressionParser(expression, variables, line).parse();
+  }
+  function findCustomCommand(name) {
+    return customCommands.find(command => command.name.toLowerCase() === name.toLowerCase()) || null;
+  }
+  function performCustomCommand(command, values, context, line) {
+    const text = values.map(value => String(value)).join(' ');
+    if (command.action === 'sequence') {
+      if (!context.executeSideEffects) return;
+      if (!Array.isArray(command.steps)) throw new FlowError(`Sequence ${command.name} has no saved steps.`, line);
+      for (const step of command.steps) {
+        const stepValues = (step.args || []).map(template => {
+          const exact = /^\$([1-3])$/.exec(String(template).trim());
+          if (exact) { const i = Number(exact[1]) - 1; if (i >= values.length) throw new FlowError(`${command.name} needs argument $${exact[1]}.`, line); return values[i]; }
+          const expanded = String(template).replace(/\$([1-3])/g, (_, n) => { const i = Number(n) - 1; if (i >= values.length) throw new FlowError(`${command.name} needs argument $${n}.`, line); return JSON.stringify(values[i]); });
+          return evaluateExpression(expanded, context.variables, line);
+        });
+        performCustomCommand({ name: command.name + ' step', action: step.action }, stepValues, context, line);
+      }
+      context.output.push(`Sequence ${command.name} completed (${command.steps.length} steps).`);
+      return;
+    }
+    if (!context.executeSideEffects) { if (command.action === 'console' || command.action === 'warn' || command.action === 'error') context.output.push(text); return; }
+    const selected = selectedAsset();
+    const requireSelected = () => { if (!selected) throw new FlowError(`${command.name} requires an asset to be selected.`, line); return selected; };
+    const numericArgs = () => values.map((value, i) => { const n = Number(value); if (!Number.isFinite(n)) throw new FlowError(`${command.name} argument ${i + 1} must be a number.`, line); return n; });
+    const createObject = (kind, objectName, defaults = {}) => { const asset = makeAsset(kind, objectName || `Flow ${kind}`, { color: '#8f72d4', ...defaults }); assets.push(asset); selectAsset(asset.id); renderAssetLists(); draw2D(); if (threeState.ready) syncThreeObjects(); if (roomChannel) broadcastScene(); context.output.push(`Created ${kind}: ${asset.name}`); };
+    switch (command.action) {
+      case 'alert': if (typeof window.alert !== 'function') throw new FlowError('Browser alerts are unavailable.', line); window.alert(text); context.output.push('Alert displayed.'); break;
+      case 'prompt': { const response = window.prompt(text); context.output.push(response === null ? 'Input cancelled.' : `Input: ${response}`); break; }
+      case 'console': context.output.push(text); break;
+      case 'warn': context.output.push('WARNING: ' + text); break;
+      case 'error': context.output.push('ERROR: ' + text); break;
+      case 'status': setStatus(text || command.name + ' ran'); context.output.push('Status updated.'); break;
+      case 'cube': createObject('Cube', text || 'Flow Cube', { x: 0, y: 0, z: 0 }); break;
+      case 'sphere': createObject('Sphere', text || 'Flow Sphere', { x: 0, y: 0, z: 0 }); break;
+      case 'plane': createObject('Plane', text || 'Flow Plane', { x: 0, y: 0, z: 0 }); break;
+      case 'rect2d': createObject('Rectangle', text || 'Flow Rectangle', { x: 0, y: 0, width: 100, height: 60 }); switchMode('2d'); break;
+      case 'circle2d': createObject('Circle', text || 'Flow Circle', { x: 0, y: 0, radius: 40 }); switchMode('2d'); break;
+      case 'deleteSelected': deleteSelectedAsset(); context.output.push('Selected asset deleted (if one was selected).'); break;
+      case 'renameSelected': { const a = requireSelected(); a.name = text || a.name; renderAssetLists(); renderInspector(); if (roomChannel) broadcastScene(); context.output.push(`Renamed selected asset to ${a.name}`); break; }
+      case 'setPosition': { const a = requireSelected(), n = numericArgs(); [a.x, a.y, a.z] = n; draw2D(); if (threeState.ready) syncThreeObjects(); if (roomChannel) broadcastScene(); context.output.push('Position updated.'); break; }
+      case 'setScale': { const a = requireSelected(), n = numericArgs(); [a.sx, a.sy, a.sz] = n; draw2D(); if (threeState.ready) syncThreeObjects(); if (roomChannel) broadcastScene(); context.output.push('Scale updated.'); break; }
+      case 'setRotation': { const a = requireSelected(), n = numericArgs(); a.rotation = n[0]; draw2D(); if (threeState.ready) syncThreeObjects(); if (roomChannel) broadcastScene(); context.output.push('Rotation updated.'); break; }
+      case 'setColor': { const a = requireSelected(); if (!/^#[0-9a-f]{6}$/i.test(text.trim())) throw new FlowError('Color must be a hex value like #ff00aa.', line); a.color = text.trim(); renderInspector(); draw2D(); if (threeState.ready) syncThreeObjects(); if (roomChannel) broadcastScene(); context.output.push('Color updated.'); break; }
+      case 'setVisible': { const a = requireSelected(); if (typeof values[0] !== 'boolean') throw new FlowError('Visibility expects true or false.', line); a.visible = values[0]; renderAssetLists(); draw2D(); if (threeState.ready) syncThreeObjects(); if (roomChannel) broadcastScene(); context.output.push('Visibility updated.'); break; }
+      case 'switch2d': switchMode('2d'); context.output.push('Switched to 2D.'); break;
+      case 'switch3d': switchMode('3d'); context.output.push('Switched to 3D.'); break;
+      case 'clear': $('consoleContent').textContent = ''; context.output.length = 0; break;
+      default: throw new FlowError('The custom command action is not supported: ' + command.action, line);
+    }
+  }
+
+  function checkType(type, value, line) {
+    const valid = type === 'int' ? Number.isInteger(value) : type === 'float' ? typeof value === 'number' : type === 'str' ? typeof value === 'string' : typeof value === 'boolean';
+    if (!valid) throw new FlowError(`Expected a ${type} value.`, line);
+  }
+  function executeNodes(nodes, context) {
+    for (const node of nodes) {
+      context.steps++;
+      if (context.steps > 30000) throw new FlowError('Execution stopped: the program exceeded the 30,000 statement safety limit.', node.line);
+      if (node.type === 'declare') {
+        if (Object.prototype.hasOwnProperty.call(context.variables, node.name)) throw new FlowError('Variable already declared: ' + node.name, node.line);
+        const value = evaluateExpression(node.expression, context.variables, node.line);
+        checkType(node.dataType, value, node.line);
+        context.variables[node.name] = { type: node.dataType, value };
+      } else if (node.type === 'assign') {
+        const variable = context.variables[node.name];
+        if (!variable) throw new FlowError('Unknown variable: ' + node.name, node.line);
+        const value = evaluateExpression(node.expression, context.variables, node.line);
+        checkType(variable.type, value, node.line);
+        variable.value = value;
+      } else if (node.type === 'say') {
+        const value = evaluateExpression(node.expression, context.variables, node.line);
+        context.output.push(String(value));
+      } else if (node.type === 'command') {
+        const command = findCustomCommand(node.name);
+        if (!command) throw new FlowError(`Unknown command '${node.name}'. Add it in Developer Mode → Custom Commands.`, node.line);
+        if (node.arguments.length !== command.args) throw new FlowError(`${command.name} expects ${command.args} argument(s), but received ${node.arguments.length}.`, node.line);
+        const values = node.arguments.map(expression => evaluateExpression(expression, context.variables, node.line));
+        performCustomCommand(command, values, context, node.line);
+      } else if (node.type === 'if') {
+        const condition = evaluateExpression(node.expression, context.variables, node.line);
+        if (typeof condition !== 'boolean') throw new FlowError('If condition must be true or false.', node.line);
+        executeNodes(condition ? node.body : node.otherwise, context);
+      } else if (node.type === 'while') {
+        let iterations = 0;
+        while (true) {
+          const condition = evaluateExpression(node.expression, context.variables, node.line);
+          if (typeof condition !== 'boolean') throw new FlowError('While condition must be true or false.', node.line);
+          if (!condition) break;
+          if (++iterations > 10000) throw new FlowError('While loop stopped after 10,000 iterations.', node.line);
+          executeNodes(node.body, context);
+        }
+      }
+    }
+  }
+  function compileFlow(source) { return new FlowParser(source).parse(); }
+  function checkFlow(source, options = {}) {
+    const nodes = compileFlow(source);
+    const context = { variables: Object.create(null), output: [], steps: 0, executeSideEffects: options.executeSideEffects === true };
+    context.variables.__flowExecute = context.executeSideEffects;
+    executeNodes(nodes, context);
+    return { nodes, output: context.output };
+  }
+  function flowErrorDiagnostic(error) {
+    return [{ line: Math.max(1, Number(error.line) || 1), column: Number(error.column) || 1, message: error.message }];
+  }
+  function runFlow() {
+    const source = $('codeEditor').value;
+    files[activeFile] = source;
+    try {
+      const result = checkFlow(source, { executeSideEffects: true });
+      setDiagnostics([]);
+      setBottomMode('console'); $('consoleContent').textContent = '';
+      result.output.forEach(line => log(line, 'ok'));
+      log('✓ Flow finished successfully.', 'ok');
+      setStatus('Run complete');
+    } catch (error) {
+      const problem = error instanceof FlowError ? error : new FlowError(error.message || String(error));
+      setDiagnostics(flowErrorDiagnostic(problem));
+      setBottomMode('errors');
+      setStatus('Run failed at line ' + problem.line);
+    }
+  }
+  function checkFlowButton() {
+    try {
+      checkFlow($('codeEditor').value);
+      setDiagnostics([]); setBottomMode('errors');
+      diagnostics = [];
+      renderProblems();
+      setStatus('No Flow errors found');
+    } catch (error) {
+      const problem = error instanceof FlowError ? error : new FlowError(error.message || String(error));
+      setDiagnostics(flowErrorDiagnostic(problem)); setBottomMode('errors');
+      setStatus('Problem at line ' + problem.line);
+    }
+  }
+  let syntaxTimer = null;
+  function validateWhileTyping() {
+    clearTimeout(syntaxTimer);
+    syntaxTimer = setTimeout(() => {
+      try { checkFlow($('codeEditor').value); setDiagnostics([]); }
+      catch (error) { setDiagnostics(flowErrorDiagnostic(error)); }
+    }, 180);
+  }
+
+  // ------------------------------------------------------------
+  // Multiplayer: Supabase Auth + Realtime Broadcast + Presence
+  // ------------------------------------------------------------
+  const COLLAB_CONFIG = 'flow-studio-supabase-config-v1';
+  let supabaseClient = null;
+  let supabaseSignature = '';
+  let currentUser = null;
+  let roomChannel = null;
+  let currentRoomCode = '';
+  let localDocVersion = 0;
+  let remoteDocVersions = new Map();
+  let lastSharedText = '';
+  let documentTimer = null;
+  let cursorTimer = null;
+  let sceneTimer = null;
+  let remoteUsers = new Map();
+  let applyingRemote = false;
+
+  function readCollabConfig() {
+    try { return JSON.parse(localStorage.getItem(COLLAB_CONFIG) || '{}'); } catch { return {}; }
+  }
+  function saveCollabConfig() {
+    const config = {
+      url: $('supabaseUrl').value.trim(), key: $('supabaseKey').value.trim(),
+      name: $('displayName').value.trim(), color: $('profileColor').value
+    };
+    localStorage.setItem(COLLAB_CONFIG, JSON.stringify(config));
+    $('myColor').value = config.color || '#b49aff';
+    $('collabStatus').textContent = 'Connection settings saved on this device.';
+    toast('Collaboration settings saved');
+  }
+  function hydrateCollabConfig() {
+    const config = readCollabConfig();
+    $('supabaseUrl').value = config.url || '';
+    $('supabaseKey').value = config.key || '';
+    $('displayName').value = config.name || '';
+    $('profileColor').value = config.color || '#b49aff';
+    $('myColor').value = config.color || '#b49aff';
+  }
+  function setConnection(isOnline, text) {
+    $('connectionDot').classList.toggle('online', !!isOnline);
+    $('connectionText').textContent = text;
+  }
+  function setCollabStatus(message) { $('collabStatus').textContent = message; }
+  function loadSupabaseLibrary() {
+    if (window.supabase?.createClient) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector('script[data-supabase-lib]');
+      if (existing) { existing.addEventListener('load', resolve, { once: true }); existing.addEventListener('error', reject, { once: true }); return; }
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+      script.dataset.supabaseLib = 'true';
+      script.onload = resolve; script.onerror = () => reject(new Error('Could not load the Supabase client library.'));
+      document.head.appendChild(script);
+    });
+  }
+  async function connectSupabase() {
+    const url = $('supabaseUrl').value.trim();
+    const key = $('supabaseKey').value.trim();
+    if (!url || !key) throw new Error('Enter your Supabase project URL and anon/publishable key.');
+    await loadSupabaseLibrary();
+    if (!window.supabase?.createClient) throw new Error('Supabase client did not load. Check your internet connection.');
+    const signature = url + '|' + key;
+    if (!supabaseClient || supabaseSignature !== signature) {
+      if (roomChannel) await leaveRoom();
+      supabaseClient = window.supabase.createClient(url, key, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+        realtime: { params: { eventsPerSecond: 60 } }
+      });
+      supabaseSignature = signature;
+    }
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) throw error;
+    currentUser = data.session?.user || null;
+    updateAuthUI();
+    if (currentUser) setConnection(true, 'Signed in');
+    return supabaseClient;
+  }
+  function updateAuthUI() {
+    $('signoutBtn').classList.toggle('hidden', !currentUser);
+    const loggedIn = currentUser ? (currentUser.user_metadata?.display_name || currentUser.email || 'Signed in') : 'Not signed in';
+    if (currentUser) setCollabStatus('Signed in as ' + loggedIn + '. Create a room or join with an invite code.');
+    $('createRoomBtn').disabled = !currentUser;
+    $('joinRoomBtn').disabled = !currentUser;
+  }
+  async function signUp() {
+    try {
+      await connectSupabase();
+      const email = $('authEmail').value.trim(), password = $('authPassword').value;
+      if (!email || password.length < 6) throw new Error('Enter an email and a password with at least 6 characters.');
+      const displayName = $('displayName').value.trim() || email.split('@')[0];
+      const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { data: { display_name: displayName } } });
+      if (error) throw error;
+      currentUser = data.session?.user || null;
+      updateAuthUI();
+      setCollabStatus(data.session ? 'Account created and signed in.' : 'Account created. Check your email if confirmation is enabled, then sign in before creating a room.');
+    } catch (error) { setCollabStatus('Sign-up error: ' + error.message); }
+  }
+  async function signIn() {
+    try {
+      await connectSupabase();
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email: $('authEmail').value.trim(), password: $('authPassword').value });
+      if (error) throw error;
+      currentUser = data.user; updateAuthUI(); setConnection(true, 'Signed in');
+      setCollabStatus('Signed in. You can create a room or join your friend.');
+    } catch (error) { setCollabStatus('Sign-in error: ' + error.message); }
+  }
+  async function signOut() {
+    if (roomChannel) await leaveRoom();
+    if (supabaseClient) await supabaseClient.auth.signOut();
+    currentUser = null; updateAuthUI(); setConnection(false, 'Offline');
+    setCollabStatus('Signed out.');
+  }
+  function randomInviteCode() {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const values = new Uint8Array(8);
+    crypto.getRandomValues(values);
+    return Array.from(values, value => alphabet[value % alphabet.length]).join('');
+  }
+  function profile() {
+    const user = currentUser;
+    const config = readCollabConfig();
+    return {
+      id: user?.id || 'anonymous',
+      name: $('displayName').value.trim() || user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Guest',
+      color: $('profileColor').value || config.color || '#b49aff'
+    };
+  }
+  async function createRoom() {
+    const code = randomInviteCode();
+    $('roomCode').value = code;
+    await joinRoom(code);
+  }
+  async function joinRoom(code = $('roomCode').value.trim().toUpperCase()) {
+    try {
+      if (!currentUser) await connectSupabase();
+      if (!currentUser) throw new Error('Sign in before joining a room.');
+      if (!/^[A-HJ-NP-Z2-9]{6,12}$/.test(code)) throw new Error('That invite code does not look valid.');
+      if (roomChannel) await leaveRoom();
+      const user = profile();
+      currentRoomCode = code;
+      remoteUsers.clear(); remoteDocVersions.clear();
+      const { error: membershipError } = await supabaseClient.from('flow_room_members').insert({ room_code: code, user_id: currentUser.id });
+      if (membershipError && membershipError.code !== '23505') {
+        throw new Error('Could not register room membership. Run the supplied supabase_setup.sql first. ' + membershipError.message);
+      }
+      const presenceKey = user.id + ':' + (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
+      roomChannel = supabaseClient.channel('flow-room-' + code, {
+        config: { private: true, broadcast: { self: false }, presence: { key: presenceKey } }
+      });
+      roomChannel
+        .on('broadcast', { event: 'hello' }, ({ payload }) => respondToRoomHello(payload))
+        .on('broadcast', { event: 'document' }, ({ payload }) => receiveDocument(payload))
+        .on('broadcast', { event: 'cursor' }, ({ payload }) => receiveCursor(payload))
+        .on('broadcast', { event: 'scene' }, ({ payload }) => receiveScene(payload))
+        .on('presence', { event: 'sync' }, () => syncPresence());
+      const channel = roomChannel;
+      await new Promise((resolve, reject) => {
+        channel.subscribe(async status => {
+          if (status === 'SUBSCRIBED') {
+            try { await channel.track({ ...user, activeFile, online_at: new Date().toISOString() }); resolve(); }
+            catch (error) { reject(error); }
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') reject(new Error('Could not join the room. Check Supabase Realtime settings.'));
+        });
+      });
+      $('roomCode').value = code;
+      $('copyRoomBtn').classList.remove('hidden'); $('leaveRoomBtn').classList.remove('hidden');
+      setConnection(true, 'Room ' + code);
+      setCollabStatus('Connected to room ' + code + '. Share this code with your friend.');
+      lastSharedText = $('codeEditor').value;
+      await roomChannel.send({ type: 'broadcast', event: 'hello', payload: { sender: user.id, name: user.name } });
+    } catch (error) {
+      roomChannel = null; currentRoomCode = ''; setConnection(!!currentUser, currentUser ? 'Signed in' : 'Offline');
+      setCollabStatus('Room error: ' + error.message);
+    }
+  }
+  async function leaveRoom() {
+    const roomToLeave = currentRoomCode;
+    if (roomChannel && supabaseClient) {
+      try { await supabaseClient.removeChannel(roomChannel); } catch { /* channel may already be closed */ }
+    }
+    if (roomToLeave && supabaseClient && currentUser) {
+      try { await supabaseClient.from('flow_room_members').delete().eq('room_code', roomToLeave).eq('user_id', currentUser.id); } catch { /* Membership cleanup can be retried by Supabase if offline. */ }
+    }
+    roomChannel = null; currentRoomCode = ''; remoteUsers.clear();
+    $('copyRoomBtn').classList.add('hidden'); $('leaveRoomBtn').classList.add('hidden');
+    renderRemoteCursors(); renderRoomUsers();
+    setConnection(!!currentUser, currentUser ? 'Signed in' : 'Offline');
+    setCollabStatus(currentUser ? 'Signed in. Not currently in a room.' : 'Not connected.');
+  }
+  function syncPresence() {
+    if (!roomChannel) return;
+    const presence = roomChannel.presenceState();
+    const next = new Map();
+    Object.entries(presence).forEach(([key, entries]) => {
+      const latest = entries?.[entries.length - 1];
+      if (latest && latest.id !== currentUser?.id) next.set(latest.id || key, latest);
+    });
+    remoteUsers = next;
+    renderRoomUsers(); renderRemoteCursors();
+  }
+  function renderRoomUsers() {
+    const root = $('roomUsers'); root.textContent = '';
+    remoteUsers.forEach(user => {
+      const chip = document.createElement('span'); chip.className = 'user-chip';
+      const color = document.createElement('i'); color.className = 'user-color'; color.style.background = user.color || '#aaa';
+      const name = document.createElement('span'); name.textContent = user.name || 'Collaborator';
+      chip.append(color, name); root.appendChild(chip);
+    });
+  }
+  function currentCursor() {
+    const editor = $('codeEditor');
+    const before = editor.value.slice(0, editor.selectionStart);
+    const split = before.split('\n');
+    return { index: editor.selectionStart, line: split.length - 1, column: split[split.length - 1].length, file: activeFile };
+  }
+  function scheduleCursorBroadcast() {
+    if (!roomChannel || cursorTimer) return;
+    cursorTimer = setTimeout(() => {
+      cursorTimer = null;
+      if (!roomChannel) return;
+      roomChannel.send({ type: 'broadcast', event: 'cursor', payload: { sender: currentUser.id, ...profile(), ...currentCursor() } });
+    }, 80);
+  }
+  async function respondToRoomHello(payload) {
+    if (!roomChannel || !payload || payload.sender === currentUser?.id) return;
+    await roomChannel.send({ type: 'broadcast', event: 'document', payload: { sender: currentUser.id, version: ++localDocVersion, file: activeFile, text: $('codeEditor').value } });    await roomChannel.send({ type: 'broadcast', event: 'scene', payload: { sender: currentUser.id, assets } });
+  }
+  function receiveCursor(payload) {
+    if (!payload || payload.sender === currentUser?.id) return;
+    const current = remoteUsers.get(payload.sender) || {};
+    remoteUsers.set(payload.sender, { ...current, ...payload });
+    renderRemoteCursors();
+  }
+  function renderRemoteCursors() {
+    const root = $('remoteLayer');
+    if (!root) return;
+    root.textContent = '';
+    if (editorMode !== 'script') return;
+    const editor = $('codeEditor');
+    const lineHeight = parseFloat(getComputedStyle(editor).lineHeight) || 22;
+    const font = getComputedStyle(editor).font;
+    const canvas = renderRemoteCursors.measureCanvas || (renderRemoteCursors.measureCanvas = document.createElement('canvas'));
+    const context = canvas.getContext('2d'); context.font = font;
+    const paddingLeft = parseFloat(getComputedStyle(editor).paddingLeft) || 12;
+    const paddingTop = parseFloat(getComputedStyle(editor).paddingTop) || 12;
+    remoteUsers.forEach(user => {
+      const cursor = user.cursor || user;
+      if (cursor.file !== activeFile || !Number.isFinite(cursor.line)) return;
+      const lineText = editor.value.split('\n')[cursor.line] || '';
+      const colText = lineText.slice(0, cursor.column || 0);
+      const x = paddingLeft + context.measureText(colText).width - editor.scrollLeft;
+      const y = paddingTop + cursor.line * lineHeight - editor.scrollTop;
+      if (y < -lineHeight || y > editor.clientHeight) return;
+      const caret = document.createElement('div'); caret.className = 'remote-caret';
+      caret.style.left = `${x}px`; caret.style.top = `${y}px`; caret.style.background = user.color || '#ffca7a';
+      const label = document.createElement('span'); label.className = 'remote-label';
+      label.textContent = user.name || 'Collaborator'; label.style.background = user.color || '#6b56a0';
+      caret.appendChild(label); root.appendChild(caret);
+    });
+  }
+  function scheduleDocumentBroadcast() {
+    if (!roomChannel || applyingRemote) return;
+    clearTimeout(documentTimer);
+    documentTimer = setTimeout(broadcastDocument, 25);
+  }
+  async function broadcastDocument() {
+    if (!roomChannel || applyingRemote) return;
+    files[activeFile] = $('codeEditor').value;
+    const payload = { sender: currentUser.id, version: ++localDocVersion, file: activeFile, text: $('codeEditor').value };
+    const { error } = await roomChannel.send({ type: 'broadcast', event: 'document', payload });
+    if (!error) lastSharedText = payload.text;
+  }
+  function singleEdit(base, changed) {
+    let start = 0;
+    while (start < base.length && start < changed.length && base[start] === changed[start]) start++;
+    let baseEnd = base.length, changedEnd = changed.length;
+    while (baseEnd > start && changedEnd > start && base[baseEnd - 1] === changed[changedEnd - 1]) { baseEnd--; changedEnd--; }
+    return { start, end: baseEnd, insert: changed.slice(start, changedEnd) };
+  }
+  function mergeIndependentEdits(base, local, remote) {
+    if (local === base) return { text: remote, conflict: false };
+    if (remote === base) return { text: local, conflict: false };
+    const a = singleEdit(base, local), b = singleEdit(base, remote);
+    const overlap = !(a.end < b.start || b.end < a.start) || (a.start === b.start);
+    if (overlap) return { text: remote, conflict: true };
+    const edits = [a, b].sort((left, right) => right.start - left.start);
+    let text = base;
+    edits.forEach(edit => { text = text.slice(0, edit.start) + edit.insert + text.slice(edit.end); });
+    return { text, conflict: false };
+  }
+  function receiveDocument(payload) {
+    if (!payload || payload.sender === currentUser?.id || typeof payload.text !== 'string') return;
+    const previousVersion = remoteDocVersions.get(payload.sender) || 0;
+    if (payload.version <= previousVersion) return;
+    remoteDocVersions.set(payload.sender, payload.version);
+    if (payload.file !== activeFile) {
+      files[payload.file] = payload.text;
+      renderFileList();
+      toast(`${payload.file} updated by a collaborator`);
+      return;
+    }
+    const editor = $('codeEditor');
+    const local = editor.value;
+    const oldStart = editor.selectionStart;
+    const oldEnd = editor.selectionEnd;
+    const merge = mergeIndependentEdits(lastSharedText, local, payload.text);
+    applyingRemote = true;
+    editor.value = merge.text;
+    editor.setSelectionRange(Math.min(oldStart, merge.text.length), Math.min(oldEnd, merge.text.length));
+    files[activeFile] = merge.text;
+    lastSharedText = merge.text;
+    syncEditorChrome(); validateWhileTyping();
+    applyingRemote = false;
+    if (merge.conflict) setStatus('A simultaneous edit overlapped; latest room version applied.');
+    else setStatus('Live edit received');
+  }
+  function scheduleSceneBroadcast() {
+    if (!roomChannel) return;
+    clearTimeout(sceneTimer);
+    sceneTimer = setTimeout(broadcastScene, 120);
+  }
+  async function broadcastScene() {
+    if (!roomChannel) return;
+    await roomChannel.send({ type: 'broadcast', event: 'scene', payload: { sender: currentUser.id, assets } });
+  }
+  function receiveScene(payload) {
+    if (!payload || payload.sender === currentUser?.id || !Array.isArray(payload.assets)) return;
+    assets = payload.assets;
+    if (selectedAssetId && !assets.some(asset => asset.id === selectedAssetId)) selectedAssetId = null;
+    renderAssetLists(); draw2D(); syncThreeObjects();
+  }
+
+  // ------------------------------------------------------------
+  // Developer Mode: register custom Flow commands without source edits
+  // ------------------------------------------------------------
+  function commandUsage(command) {
+    const args = Array.from({ length: command.args }, (_, index) => `arg${index + 1}`).join(', ');
+    return `${command.name}(${args})`;
+  }
+  function renderCustomCommandList() {
+    const target = $('devCommandList');
+    if (!target) return;
+    target.textContent = '';
+    $('devCommandCount').textContent = String(customCommands.length);
+    if (!customCommands.length) {
+      target.textContent = 'No custom commands yet. Add Alert above to create your first one.';
+      return;
+    }
+    customCommands.forEach(command => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--line)';
+      const details = document.createElement('div');
+      details.style.minWidth = '0';
+      const name = document.createElement('div');
+      name.style.cssText = 'font-weight:700;color:var(--text)';
+      name.textContent = commandUsage(command);
+      const description = document.createElement('div');
+      description.className = 'property-note';
+      description.textContent = command.action === 'sequence' ? `${command.description || 'Sequence'} · ${(command.steps || []).length} steps` : `${command.description || CUSTOM_COMMAND_ACTIONS[command.action]} · ${CUSTOM_COMMAND_ACTIONS[command.action] || command.action}`;
+      details.append(name, description);
+      const remove = document.createElement('button');
+      remove.className = 'danger mini-btn';
+      remove.textContent = 'Remove';
+      remove.setAttribute('aria-label', 'Remove ' + command.name + ' command');
+      remove.addEventListener('click', () => {
+        customCommands = customCommands.filter(item => item.name.toLowerCase() !== command.name.toLowerCase());
+        persistCustomCommands();
+        renderCustomCommandList();
+        validateWhileTyping();
+        $('devCommandStatus').textContent = `${command.name} was removed.`;
+      });
+      row.append(details, remove);
+      target.appendChild(row);
+    });
+  }
+  function updateCommandPreview() {
+    const name = $('devCommandName').value.trim() || 'MyCommand';
+    const count = Number($('devCommandArgs').value) || 0;
+    const args = Array.from({ length: count }, (_, index) => `arg${index + 1}`).join(', ');
+    $('devCommandPreview').textContent = `Usage: ${name}(${args})`;
+  }
+  function addCustomCommand() {
+    const name = $('devCommandName').value.trim();
+    const description = $('devCommandDescription').value.trim();
+    const action = $('devCommandAction').value;
+    const args = Number($('devCommandArgs').value);
+    const status = $('devCommandStatus');
+    let sequenceSteps = null;
+    if (action === 'sequence') {
+      const lines = $('devSequenceText').value.split(/\r?\n/).map(v => v.trim()).filter(Boolean);
+      const required = {alert:1,prompt:1,status:1,cube:1,sphere:1,plane:1,rect2d:1,circle2d:1,renameSelected:1,setPosition:3,setScale:3,setRotation:1,setColor:1,setVisible:1};
+      const noArgs = ['deleteSelected','switch2d','switch3d','clear'], multi = ['console','warn','error'];
+      if (!lines.length) { status.textContent = 'Add at least one action step.'; return; }
+      sequenceSteps = [];
+      for (const lineText of lines) {
+        const m = /^([A-Za-z][A-Za-z0-9]*)\((.*)\)$/.exec(lineText);
+        if (!m || !Object.hasOwn(CUSTOM_COMMAND_ACTIONS,m[1]) || m[1] === 'sequence') { status.textContent = `Invalid step: ${lineText}.`; return; }
+        const stepAction = m[1], stepArgs = m[2].trim() ? m[2].split(',').map(v=>v.trim()) : [];
+        if (required[stepAction] !== undefined && stepArgs.length !== required[stepAction]) { status.textContent = `${stepAction} requires ${required[stepAction]} arguments.`; return; }
+        if (noArgs.includes(stepAction) && stepArgs.length) { status.textContent = `${stepAction} takes no arguments.`; return; }
+        if (multi.includes(stepAction) && !stepArgs.length) { status.textContent = `${stepAction} needs at least one argument.`; return; }
+        const valid = v => /^\$[1-3]$/.test(v) || /^[A-Za-z_][A-Za-z0-9_]*$/.test(v) || /^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(v) || /^"(?:[^"\\]|\\.)*"$/.test(v) || /^'(?:[^'\\]|\\.)*'$/.test(v) || /^(true|false)$/.test(v);
+        if (stepArgs.some(v => !valid(v))) { status.textContent = `Unsupported expression in: ${lineText}`; return; }
+        sequenceSteps.push({action:stepAction,args:stepArgs});
+      }
+    }
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(name)) {
+      status.textContent = 'Use 1–32 letters, numbers or underscores. The first character must be a letter or underscore.';
+      return;
+    }
+    if (/^(if|else|while|int|float|str|bool|say)$/i.test(name)) {
+      status.textContent = 'That name is reserved by Flow. Choose another command name.';
+      return;
+    }
+    if (!Number.isInteger(args) || args < 0 || args > 3 || !Object.prototype.hasOwnProperty.call(CUSTOM_COMMAND_ACTIONS, action)) {
+      status.textContent = 'Choose a valid argument count and action.';
+      return;
+    }
+    const existing = findCustomCommand(name);
+    if (existing) {
+      status.textContent = `A command named ${existing.name} already exists. Remove it first to replace it.`;
+      return;
+    }
+    const requiredArgs = { alert: 1, prompt: 1, status: 1, cube: 1, sphere: 1, plane: 1, rect2d: 1, circle2d: 1, renameSelected: 1, setPosition: 3, setScale: 3, setRotation: 1, setColor: 1, setVisible: 1 };
+    if (action !== 'sequence' && Object.prototype.hasOwnProperty.call(requiredArgs, action) && args !== requiredArgs[action]) {
+      status.textContent = `${CUSTOM_COMMAND_ACTIONS[action]} requires exactly ${requiredArgs[action]} argument(s).`;
+      return;
+    }
+    if (action !== 'sequence' && ['console','warn','error'].includes(action) && args < 1) { status.textContent = 'This action needs at least one argument.'; return; }
+    if (action !== 'sequence' && ['deleteSelected','switch2d','switch3d','clear'].includes(action) && args !== 0) { status.textContent = 'This action takes no arguments.'; return; }
+    const command = { name, description, action, args, ...(action === 'sequence' ? { steps: sequenceSteps } : {}) };
+    customCommands.push(command);
+    persistCustomCommands();
+    renderCustomCommandList();
+    validateWhileTyping();
+    status.textContent = `${name} added. Use ${commandUsage(command)} in a .Flow script.`;
+    setStatus('Custom command added: ' + name);
+  }
+  function updateDevDiagnostics() {
+    let syntax = 'Passed';
+    try { checkFlow($('codeEditor').value); } catch (error) { syntax = `Line ${error.line || 1}: ${error.message}`; }
+    $('devDiagnostics').textContent = `Developer mode unlocked\nScripts: ${Object.keys(files).length}\nAssets: ${assets.length}\nCustom commands: ${customCommands.length}\nActive file: ${activeFile}\nEngine: ${editorMode}\nThree.js: ${threeState.ready ? 'loaded' : threeState.error || 'not loaded'}\nCollaboration: ${currentRoomCode ? 'room ' + currentRoomCode : 'not in a room'}\nFlow check: ${syntax}`;
+  }
+
+  // ------------------------------------------------------------
+  // UI events and startup
+  // ------------------------------------------------------------
+  const mobileDrawerQuery = window.matchMedia('(max-width: 760px), (max-width: 1100px) and (pointer: coarse)');
+  function closeMobileDrawers() {
+    $('projectDrawer').classList.remove('drawer-open');
+    $('inspectorDrawer').classList.remove('drawer-open');
+    $('drawerBackdrop').classList.remove('open');
+    $('drawerBackdrop').setAttribute('aria-hidden', 'true');
+    $('mobileProjectBtn').setAttribute('aria-expanded', 'false');
+    $('mobileInspectorBtn').setAttribute('aria-expanded', 'false');
+  }
+  function openMobileDrawer(which) {
+    if (!mobileDrawerQuery.matches) return;
+    closeMobileDrawers();
+    const panel = which === 'project' ? $('projectDrawer') : $('inspectorDrawer');
+    panel.classList.add('drawer-open');
+    $('drawerBackdrop').classList.add('open');
+    $('drawerBackdrop').setAttribute('aria-hidden', 'false');
+    $(which === 'project' ? 'mobileProjectBtn' : 'mobileInspectorBtn').setAttribute('aria-expanded', 'true');
+  }
+  $('mobileProjectBtn').addEventListener('click', () => {
+    if ($('projectDrawer').classList.contains('drawer-open')) closeMobileDrawers();
+    else openMobileDrawer('project');
+  });
+  $('mobileInspectorBtn').addEventListener('click', () => {
+    if ($('inspectorDrawer').classList.contains('drawer-open')) closeMobileDrawers();
+    else openMobileDrawer('inspector');
+  });
+  $('closeProjectDrawer').addEventListener('click', closeMobileDrawers);
+  $('closeInspectorDrawer').addEventListener('click', closeMobileDrawers);
+  $('drawerBackdrop').addEventListener('click', closeMobileDrawers);
+  $('fileList').addEventListener('click', closeMobileDrawers);
+  $('hierarchyList').addEventListener('click', closeMobileDrawers);
+  $('assetList').addEventListener('click', closeMobileDrawers);
+  mobileDrawerQuery.addEventListener?.('change', closeMobileDrawers);
+
+  document.querySelectorAll('[data-left-tab]').forEach(button => button.addEventListener('click', () => {
+    leftMode = button.dataset.leftTab;
+    document.querySelectorAll('[data-left-tab]').forEach(item => item.classList.toggle('active', item === button));
+    $('hierarchyPanel').classList.toggle('hidden', leftMode !== 'hierarchy');
+    $('projectPanel').classList.toggle('hidden', leftMode !== 'project');
+    closeMobileDrawers();
+  }));
+  document.querySelectorAll('[data-bottom-tab]').forEach(button => button.addEventListener('click', () => setBottomMode(button.dataset.bottomTab)));
+  $('mode2d').addEventListener('click', () => switchMode('2d'));
+  $('mode3d').addEventListener('click', () => switchMode('3d'));
+  $('modeScript').addEventListener('click', () => switchMode('script'));
+  $('addAssetBtn').addEventListener('click', openAssetModal);
+  $('projectAddAsset').addEventListener('click', openAssetModal);
+  $('createAssetConfirm').addEventListener('click', createAsset);
+  document.querySelectorAll('[data-close]').forEach(button => button.addEventListener('click', () => $(button.dataset.close).classList.remove('open')));
+  $('quickAddCube').addEventListener('click', () => { const asset = makeAsset('Cube', 'Cube ' + (assets.length + 1)); assets.push(asset); selectAsset(asset.id); renderAssetLists(); if (roomChannel) broadcastScene(); });
+  $('newFileBtn').addEventListener('click', () => {
+    let name = prompt('Name for your new Flow script:', 'new-script.Flow');
+    if (!name) return;
+    name = name.trim(); if (!/\.(flow|doc_flow)$/i.test(name)) name += '.Flow';
+    if (files[name]) { toast('That script already exists.'); return; }
+    files[name] = '// New Flow script\nSay("Hello, Flow!")\n';
+    const asset = makeAsset('Script', name); assets.push(asset);
+    renderAssetLists(); renderFileList(); openScript(name);
+  });
+  $('saveFileBtn').addEventListener('click', saveActiveFile);
+  $('openFileBtn').addEventListener('click', () => $('filePicker').click());
+  $('saveProjectBtn').addEventListener('click', saveProject);
+  $('checkBtn').addEventListener('click', checkFlowButton);
+  $('runBtn').addEventListener('click', runFlow);
+  $('tutorialBtn').addEventListener('click', () => openScript('Tutorial.doc_Flow'));
+  $('deleteAssetBtn').addEventListener('click', deleteSelectedAsset);
+  $('renameAssetBtn').addEventListener('click', renameSelectedAsset);
+  $('leftRefresh').addEventListener('click', () => { renderAssetLists(); renderFileList(); draw2D(); });
+  $('selectToolBtn').addEventListener('click', () => { activeTool = 'select'; $('selectToolBtn').classList.add('active'); $('moveToolBtn').classList.remove('active'); });
+  $('moveToolBtn').addEventListener('click', () => { activeTool = 'move'; $('moveToolBtn').classList.add('active'); $('selectToolBtn').classList.remove('active'); });
+  $('frameBtn').addEventListener('click', () => {
+    if (editorMode === '3d' && threeState.ready) set3DView('reset');
+    if (editorMode === '2d') draw2D();
+  });
+  $('viewFrontBtn').addEventListener('click', () => set3DView('front'));
+  $('viewSideBtn').addEventListener('click', () => set3DView('side'));
+  $('viewTopBtn').addEventListener('click', () => set3DView('top'));
+  $('viewResetBtn').addEventListener('click', () => set3DView('reset'));
+  $('codeEditor').addEventListener('input', () => {
+    files[activeFile] = $('codeEditor').value;
+    syncEditorChrome(); validateWhileTyping(); scheduleDocumentBroadcast(); scheduleCursorBroadcast();
+  });
+  $('codeEditor').addEventListener('scroll', syncEditorChrome);
+  ['keyup','click','select'].forEach(eventName => $('codeEditor').addEventListener(eventName, () => { syncEditorChrome(); scheduleCursorBroadcast(); }));
+  // Pair characters using beforeinput so mobile keyboards/IMEs are handled too.
+  const codeEditor = $('codeEditor');
+  const editorPairs = { '"': '"', "'": "'", '(': ')', '[': ']', '{': '}' };
+  codeEditor.addEventListener('beforeinput', event => {
+    if (event.inputType !== 'insertText' || typeof event.data !== 'string' || event.data.length !== 1) return;
+    const editor = codeEditor;
+    const typed = event.data;
+    const start = editor.selectionStart, end = editor.selectionEnd;
+    const text = editor.value;
+    const next = text[start];
+
+    // Skip over an existing closing character instead of inserting a duplicate.
+    if (['"', "'", ')', ']', '}'].includes(typed) && start === end && next === typed) {
+      event.preventDefault();
+      editor.setSelectionRange(start + 1, start + 1);
+      syncEditorChrome(); scheduleCursorBroadcast();
+      return;
+    }
+
+    if (!Object.prototype.hasOwnProperty.call(editorPairs, typed)) return;
+    // Quote characters are paired when typed at an opening position (start of text,
+    // after whitespace, or after an opening delimiter/operator), not in the middle
+    // of a word where a closing quote is more likely.
+    const before = start > 0 ? text[start - 1] : '';
+    const quoteOpening = typed !== '"' && typed !== "'" ||
+      !before || /[\s([{=:,+\-*/%!?&|<>]/.test(before);
+    if ((typed === '"' || typed === "'") && !quoteOpening && start === end) return;
+
+    event.preventDefault();
+    const closing = editorPairs[typed];
+    const selected = text.slice(start, end);
+    editor.setRangeText(typed + selected + closing, start, end, 'end');
+    editor.setSelectionRange(start + 1, start + 1 + selected.length);
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  codeEditor.addEventListener('keydown', event => {
+    const editor = codeEditor;
+    const start = editor.selectionStart, end = editor.selectionEnd;
+    const text = editor.value;
+
+    // Backspace removes a pair when the caret is between its empty characters.
+    if (event.key === 'Backspace' && start === end && start > 0) {
+      const before = text[start - 1], after = text[start];
+      if (editorPairs[before] === after) {
+        event.preventDefault();
+        editor.setRangeText('', start - 1, start + 1, 'end');
+        editor.setSelectionRange(start - 1, start - 1);
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+      }
+    }
+    // Keep Tab as two spaces in the editor.
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      editor.setRangeText('  ', start, end, 'end');
+      const caret = start + 2;
+      editor.setSelectionRange(caret, caret);
+      editor.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  $('filePicker').addEventListener('change', async event => { try { await openPickedFile(event.target.files[0]); } catch (error) { toast(error.message); } event.target.value = ''; });
+  $('projectPicker').addEventListener('change', async event => { try { await openPickedFile(event.target.files[0]); } catch (error) { toast(error.message); } event.target.value = ''; });
+  $('collabBtn').addEventListener('click', () => $('collabModal').classList.add('open'));
+  $('devModeBtn').addEventListener('click', () => {
+    $('devCode').value = '';
+    $('devOutput').textContent = '';
+    if (!$('devToolsPanel').classList.contains('hidden')) { renderCustomCommandList(); updateDevDiagnostics(); }
+    $('devModal').classList.add('open');
+  });
+  $('unlockDevBtn').addEventListener('click', () => {
+    if ($('devCode').value !== '-----') { $('devOutput').textContent = 'Incorrect developer code.'; return; }
+    $('devLockPanel').classList.add('hidden');
+    $('devToolsPanel').classList.remove('hidden');
+    renderCustomCommandList();
+    updateDevDiagnostics();
+  });
+  $('lockDevBtn').addEventListener('click', () => {
+    $('devToolsPanel').classList.add('hidden');
+    $('devLockPanel').classList.remove('hidden');
+    $('devCode').value = '';
+  });
+  $('addDevCommandBtn').addEventListener('click', addCustomCommand);
+  $('devCommandName').addEventListener('input', updateCommandPreview);
+  $('devCommandArgs').addEventListener('change', updateCommandPreview);
+  $('devCommandAction').addEventListener('change', () => {
+    const action = $('devCommandAction').value;
+    const macro = action === 'sequence';
+    $('devSequenceWrap').style.display = macro ? '' : 'none';
+    $('devSequenceHelp').style.display = macro ? '' : 'none';
+    const requiredArgs = { alert: 1, prompt: 1, status: 1, cube: 1, sphere: 1, plane: 1, rect2d: 1, circle2d: 1, renameSelected: 1, setPosition: 3, setScale: 3, setRotation: 1, setColor: 1, setVisible: 1 };
+    if (Object.prototype.hasOwnProperty.call(requiredArgs, action)) $('devCommandArgs').value = String(requiredArgs[action]);
+    else if (['deleteSelected','switch2d','switch3d','clear'].includes(action)) $('devCommandArgs').value = '0';
+    else if (Number($('devCommandArgs').value) === 0) $('devCommandArgs').value = '1';
+    const suggestions = { alert: 'Shows a browser alert', prompt: 'Prompts the user for text', console: 'Writes a message to the Flow Console', warn: 'Writes a warning message', error: 'Writes an error message', status: 'Updates the editor status message', cube: 'Creates a named 3D cube', sphere: 'Creates a named 3D sphere', plane: 'Creates a named 3D plane', rect2d: 'Creates a named 2D rectangle', circle2d: 'Creates a named 2D circle', deleteSelected: 'Deletes the currently selected asset', renameSelected: 'Renames the currently selected asset', setPosition: 'Sets the selected asset X, Y and Z position', setScale: 'Sets the selected asset X, Y and Z scale', setRotation: 'Sets the selected asset rotation in degrees', setColor: 'Sets selected asset color from a hex code', setVisible: 'Sets selected asset visibility using true or false', switch2d: 'Switches editor to 2D', switch3d: 'Switches editor to 3D', clear: 'Clears the Flow Console' };
+    $('devCommandDescription').value = suggestions[action] || '';
+    updateCommandPreview();
+  });
+  $('resetDevCommandBtn').addEventListener('click', () => {
+    $('devCommandName').value = 'Alert';
+    $('devCommandArgs').value = '1';
+    $('devCommandAction').value = 'alert';
+    $('devCommandDescription').value = 'Shows a browser alert';
+    $('devCommandStatus').textContent = '';
+    updateCommandPreview();
+  });
+  $('saveBackendBtn').addEventListener('click', saveCollabConfig);
+  $('signupBtn').addEventListener('click', signUp);
+  $('signinBtn').addEventListener('click', signIn);
+  $('signoutBtn').addEventListener('click', signOut);
+  $('createRoomBtn').addEventListener('click', createRoom);
+  $('joinRoomBtn').addEventListener('click', () => joinRoom());
+  $('leaveRoomBtn').addEventListener('click', leaveRoom);
+  $('copyRoomBtn').addEventListener('click', () => {
+    navigator.clipboard?.writeText(currentRoomCode).then(() => toast('Invite code copied: ' + currentRoomCode)).catch(() => { $('roomCode').select(); toast('Select and copy the invite code.'); });
+  });
+  $('profileColor').addEventListener('input', () => { $('myColor').value = $('profileColor').value; if (roomChannel) scheduleCursorBroadcast(); });
+  $('myColor').addEventListener('input', () => { $('profileColor').value = $('myColor').value; if (roomChannel) scheduleCursorBroadcast(); });
+  $('displayName').addEventListener('change', () => { if (roomChannel) scheduleCursorBroadcast(); });
+  window.addEventListener('resize', () => { resize2D(); resize3D(); renderRemoteCursors(); });
+  window.addEventListener('beforeunload', () => { if (roomChannel && supabaseClient) supabaseClient.removeChannel(roomChannel); });
+
+  // Keep the whole local project on this device; account data remains on Supabase.
+  hydrateCollabConfig();
+  try {
+    const savedProject = JSON.parse(localStorage.getItem('flow-studio-project-v1') || 'null');
+    if (savedProject?.format === 'FlowStudioLocal' && savedProject.files && typeof savedProject.files === 'object') {
+      files = savedProject.files;
+      if (Array.isArray(savedProject.assets)) assets = savedProject.assets;
+      if (Array.isArray(savedProject.customCommands)) customCommands = savedProject.customCommands.filter(item => item && /^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(item.name) && Number.isInteger(item.args) && item.args >= 0 && item.args <= 3 && VALID_CUSTOM_ACTIONS.includes(item.action));
+      persistCustomCommands();
+      activeFile = savedProject.activeFile in files ? savedProject.activeFile : Object.keys(files)[0];
+    }
+  } catch { /* Ignore damaged local project data and start with the sample project. */ }
+  $('codeEditor').value = files[activeFile] || STARTER_CODE;
+  renderFileList(); renderAssetLists(); syncEditorChrome(); resize2D(); draw2D();
+  renderCustomCommandList(); updateCommandPreview();
+  $('consoleContent').textContent = 'Flow Studio ready. Create a scene, add assets, or open Script to write Flow code.\n';
+  setInterval(() => {
+    try {
+      files[activeFile] = $('codeEditor').value;
+      localStorage.setItem('flow-studio-project-v1', JSON.stringify({ format: 'FlowStudioLocal', activeFile, files, assets, customCommands }));
+    } catch { /* Storage may be disabled or full; use Project to export a backup. */ }
+  }, 1000);
+  setConnection(false, 'Offline');
+  </script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+name = "flow-multiplayer"
+main = "src/index.ts"
+compatibility_date = "2026-12-15"
+
+[[durable_objects.bindings]]
+name = "FLOW_ROOMS"
+class_name = "FlowMultiplayerRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["FlowMultiplayerRoom"]
