@@ -707,7 +707,9 @@ export class FlowInterpreter {
           for (const p of rawParams.split(",")) {
             const toks = p.trim().split(/\s+/);
             if (toks.length !== 2) throw new FlowError(lnum, "invalid parameter syntax");
-            params.push([toks[0], toks[1]]);
+            const paramType = toks[0][0].toUpperCase() + toks[0].slice(1).toLowerCase();
+            if (!["Int", "Float", "Str", "Bool"].includes(paramType)) throw new FlowError(lnum, "unknown parameter type '" + toks[0] + "'");
+            params.push([paramType, toks[1]]);
           }
         }
         const { inner, nextIdx } = this.collectBraceBlock(lines, i);
