@@ -843,16 +843,16 @@ export class FlowInterpreter {
       return;
     }
 
-    const assignMatch = s.match(/^([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(.+)$/);
+    const assignMatch = s.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$/);
     if (assignMatch) {
       const [, name, rhs] = assignMatch;
       const locals = this.currentLocals();
       const existing = locals?.get(name) ?? this.publicVars.get(name);
       let value: unknown;
-      if (existing?.vtype === "Str") value = this.evalExpr(rhs, lnum, true);
-      else {
-        try { value = this.evalExpr(rhs, lnum); }
-        catch (error) { if (existing) throw error; value = this.evalExpr(rhs, lnum, true); }
+      try { value = this.evalExpr(rhs, lnum); }
+      catch (error) {
+        if (existing && existing.vtype !== "Str") throw error;
+        value = this.evalExpr(rhs, lnum, true);
       }
       const type = existing?.vtype ?? this.inferType(value);
       const coerced = this.coerceValue(value, type, lnum);
