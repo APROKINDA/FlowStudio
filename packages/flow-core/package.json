@@ -1,0 +1,10 @@
+{
+  "name": "@flow/core",
+  "version": "1.0.0",
+  "private": true,
+  "main": "dist/flow-core.js",
+  "types": "dist/flow-core.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  }
+}
