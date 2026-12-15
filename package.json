@@ -5,7 +5,8 @@
   "workspaces": [
     "packages/flow-core",
     "apps/flow-engine",
-    "apps/flow-learn"
+    "apps/flow-learn",
+    "workers"
   ],
   "scripts": {
     "build": "npm run build --workspace=packages/flow-core && npm run build --workspace=apps/flow-engine && npm run build --workspace=apps/flow-learn",
