@@ -78,3 +78,9 @@ test("execution trace reports source lines", () => {
   assert.deepEqual(result.diagnostics, []);
   assert.deepEqual(trace, [[1, "Int x=1"], [2, "Say(x)"]]);
 });
+
+test("recursive functions stop at the call-depth limit", () => {
+  const result = runFlow('Func loop(Int n) {\n Return loop(n + 1)\n}\nSay(loop(0))');
+  assert.equal(result.diagnostics.length, 1);
+  assert.match(result.diagnostics[0].message, /maximum function call depth exceeded/);
+});
