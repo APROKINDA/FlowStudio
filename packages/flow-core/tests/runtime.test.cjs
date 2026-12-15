@@ -43,3 +43,7 @@ test("invalid control flow returns a diagnostic instead of crashing", () => {
   assert.equal(result.diagnostics.length, 1);
   assert.match(result.diagnostics[0].message, /outside a loop/);
 });
+
+test("standard library includes Len, ToBool and numeric helpers", () => {
+  output('Str title=Flow\nSay(Len(title))\nSay(ToBool("true"))\nSay(Sqrt(81))\nSay(Max(4, 42, 9))', ["4", "true", "9", "42"]);
+});
