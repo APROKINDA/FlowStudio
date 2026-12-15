@@ -143,7 +143,6 @@ export default function FlowEngineApp() {
         } else if (msg.type === "presence" && msg.state?.peers) {
           setPeers(msg.state.peers);
         }
-        }
       } catch { /* Ignore malformed server messages. */ }
     };
     ws.onclose = () => setConnected(false);
