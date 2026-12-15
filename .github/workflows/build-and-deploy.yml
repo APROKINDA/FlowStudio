@@ -1,9 +1,8 @@
-
 name: Build and Deploy Flow Apps
 
 on:
   push:
-    branches: [main]
+    branches: [main, setup/flow-app-structure]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -23,10 +22,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install
 
       - name: Build Flow Core
         working-directory: packages/flow-core
@@ -67,126 +65,3 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-  build-desktop:
-    name: Build Desktop Apps
-    needs: build-web
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            target: linux
-          - os: windows-latest
-            target: windows
-          - os: macos-latest
-            target: macos
-
-    runs-on: ${{ matrix.os }}
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Install Linux dependencies
-        if: matrix.os == 'ubuntu-latest'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            build-essential \
-            curl \
-            wget \
-            file \
-            libxdo-dev \
-            libssl-dev \
-            librsvg2-dev \
-            patchelf
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build Flow Core
-        working-directory: packages/flow-core
-        run: npm run build
-
-      - name: Build Engine Desktop
-        working-directory: apps/flow-engine
-        run: npm run tauri:build
-
-      - name: Build Learn Desktop
-        working-directory: apps/flow-learn
-        run: npm run tauri:build
-
-      - name: Upload Desktop Packages
-        uses: actions/upload-artifact@v4
-        with:
-          name: flow-desktop-${{ matrix.target }}
-          path: |
-            apps/flow-engine/src-tauri/target/release/bundle/**
-            apps/flow-learn/src-tauri/target/release/bundle/**
-          if-no-files-found: warn
-
-  build-android:
-    name: Build Android Apps
-    runs-on: ubuntu-latest
-    needs: build-web
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build Flow Core
-        working-directory: packages/flow-core
-        run: npm run build
-
-      - name: Sync Engine Android
-        working-directory: apps/flow-engine
-        run: |
-          npm run build
-          npx cap sync android
-
-      - name: Build Engine APK
-        working-directory: apps/flow-engine/android
-        run: ./gradlew assembleDebug
-
-      - name: Sync Learn Android
-        working-directory: apps/flow-learn
-        run: |
-          npm run build
-          npx cap sync android
-
-      - name: Build Learn APK
-        working-directory: apps/flow-learn/android
-        run: ./gradlew assembleDebug
-
-      - name: Upload Android APKs
-        uses: actions/upload-artifact@v4
-        with:
-          name: flow-android-apks
-          path: |
-            apps/flow-engine/android/app/build/outputs/apk/debug/*.apk
-            apps/flow-learn/android/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
