@@ -11,7 +11,7 @@ interface PeerCursor {
 interface AssetItem {
   id: string;
   name: string;
-  folder: "Scripts" | "2D Sprites" | "3D Models" | "Audio";
+  folder: "Scripts" | "2D Sprites" | "Audio";
   snippet: string;
 }
 
@@ -27,14 +27,12 @@ Say("Pos X: " + playerX)`;
 const INITIAL_ASSETS: AssetItem[] = [
   { id: "1", name: "Main.flow", folder: "Scripts", snippet: 'Say("Running Main.flow")' },
   { id: "2", name: "Player2D.png", folder: "2D Sprites", snippet: "Int playerX=160\nInt playerY=110" },
-  { id: "3", name: "Arena3D.glb", folder: "3D Models", snippet: 'Say("3D Arena loaded")' },
   { id: "4", name: "Jump.wav", folder: "Audio", snippet: 'Say("Playing Jump.wav")' },
 ];
 const PEER_COLORS = ["#38bdf8", "#a855f7", "#f59e0b", "#10b981", "#ec4899"];
 
 export default function FlowEngineApp() {
   const [code, setCode] = useState(DEFAULT_FLOW_CODE);
-  const [viewportTab, setViewportTab] = useState<"2d" | "3d">("2d");
   const [mobilePanel, setMobilePanel] = useState<"viewport" | "code" | "assets" | "console">("viewport");
   const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" ? window.innerWidth <= 900 : false);
   const [selectedFolder, setSelectedFolder] = useState<AssetItem["folder"]>("Scripts");
@@ -91,7 +89,7 @@ export default function FlowEngineApp() {
     ctx.fillStyle = "#f8fafc";
     ctx.font = "12px monospace";
     ctx.fillText(`Player (${px}, ${py})`, px - 36, py - 22);
-  }, [code, viewportTab]);
+  }, [code]);
 
   function handleRun() {
     const res = runFlow(code, { onAsk: (prompt) => window.prompt(prompt) ?? "" });
@@ -137,7 +135,6 @@ export default function FlowEngineApp() {
         const msg = JSON.parse(String(ev.data));
         if (msg.type === "sync" && msg.state) {
           if (typeof msg.state.code === "string" && msg.state.code.length) setCode(msg.state.code);
-          if (msg.state.activeTab === "2d" || msg.state.activeTab === "3d") setViewportTab(msg.state.activeTab);
           if (msg.state.peers) setPeers(msg.state.peers);
         } else if (msg.type === "code_update" && msg.userId !== userIdRef.current) {
           setCode(msg.code);
@@ -145,8 +142,7 @@ export default function FlowEngineApp() {
           setPeers(msg.peers);
         } else if (msg.type === "presence" && msg.state?.peers) {
           setPeers(msg.state.peers);
-        } else if (msg.type === "tab_change") {
-          setViewportTab(msg.activeTab);
+        }
         }
       } catch { /* Ignore malformed server messages. */ }
     };
@@ -168,12 +164,6 @@ export default function FlowEngineApp() {
     }
   }
 
-  function changeTab(tab: "2d" | "3d") {
-    setViewportTab(tab);
-    if (wsRef.current?.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify({ type: "tab_change", userId: userIdRef.current, activeTab: tab }));
-    }
-  }
 
   function insertAssetSnippet(snippet: string) {
     handleCodeChange(`${code}\n${snippet}`);
@@ -184,7 +174,7 @@ export default function FlowEngineApp() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: "100vh", background: "#0b1120", color: "#e2e8f0", fontFamily: "sans-serif" }}>
-      <header style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "space-between", padding: "8px 12px", background: "#1e293b", borderBottom: "1px solid #334155" }}>
+      <header style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "space-between", padding: "8px 12px", background: "linear-gradient(110deg, #0f172a 0%, #172554 100%)", borderBottom: "1px solid #334155" }}>
         <div><strong>Flow Engine</strong><div style={{ fontSize: 12, color: "#94a3b8" }}>{connected ? `Room ${roomId} • Live` : `Room ${roomId}`}</div></div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
           <input value={playerName} onChange={(e) => setPlayerName(e.target.value)} placeholder="Your name" aria-label="Your name" style={inputStyle(90)} />
@@ -200,22 +190,15 @@ export default function FlowEngineApp() {
         {(!isMobile || mobilePanel !== "code") && <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {(!isMobile || mobilePanel === "viewport") && <div style={panelStyle}>
             <div style={panelHeader}>
-              <div style={{ display: "flex", gap: 6 }}>
-                <button onClick={() => changeTab("2d")} style={buttonStyle(viewportTab === "2d" ? "#38bdf8" : "#334155")}>2D Tab</button>
-                <button onClick={() => changeTab("3d")} style={buttonStyle(viewportTab === "3d" ? "#38bdf8" : "#334155")}>3D Tab</button>
-              </div><span>Scene Viewport</span>
+              <span style={{ color: "#38bdf8", fontSize: 12, fontWeight: 700, letterSpacing: 1 }}>2D SCENE</span><span>Scene Viewport</span>
             </div>
-            {viewportTab === "2d" ? <div style={{ padding: 10, display: "flex", justifyContent: "center" }}><canvas ref={canvas2dRef} width={440} height={210} style={{ maxWidth: "100%", borderRadius: 6, border: "1px solid #1e293b" }} /></div> :
-              <div style={{ height: 230, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", background: "radial-gradient(circle at top, #1e293b, #090d16)" }}>
-                <div style={{ width: 76, height: 76, border: "2px solid #38bdf8", transform: "rotate(18deg) skewX(12deg)", background: "rgba(56, 189, 248, 0.15)", marginBottom: 12 }} />
-                <div>3D World Space (Cube / Camera / Lighting)</div><small style={{ color: "#64748b" }}>Three.js renderer not connected yet</small>
-              </div>}
+            <div style={{ padding: 10, display: "flex", justifyContent: "center" }}><canvas ref={canvas2dRef} width={640} height={320} style={{ width: "100%", maxWidth: 760, height: "auto", aspectRatio: "2 / 1", borderRadius: 8, border: "1px solid #334155", background: "#0b1120" }} /></div>
           </div>}
 
           {(!isMobile || mobilePanel === "assets") && <div style={{ ...panelStyle, padding: 10 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 8 }}><strong>Assets</strong>
               <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                {(["Scripts", "2D Sprites", "3D Models", "Audio"] as const).map((f) => <button key={f} onClick={() => setSelectedFolder(f)} style={buttonStyle(selectedFolder === f ? "#334155" : "transparent")}>{f}</button>)}
+                {(["Scripts", "2D Sprites", "Audio"] as const).map((f) => <button key={f} onClick={() => setSelectedFolder(f)} style={buttonStyle(selectedFolder === f ? "#334155" : "transparent")}>{f}</button>)}
               </div>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 8 }}>
@@ -255,7 +238,7 @@ export default function FlowEngineApp() {
       </main>
 
       {isMobile && <nav style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", borderTop: "1px solid #334155", background: "#1e293b" }}>
-        {([["viewport", "2D/3D"], ["code", "Code"], ["assets", "Assets"], ["console", "Console"]] as const).map(([key, label]) =>
+        {([["viewport", "Scene"], ["code", "Code"], ["assets", "Assets"], ["console", "Console"]] as const).map(([key, label]) =>
           <button key={key} onClick={() => setMobilePanel(key)} style={{ ...buttonStyle(mobilePanel === key ? "#0f172a" : "transparent"), padding: 10, color: mobilePanel === key ? "#38bdf8" : "#cbd5e1" }}>{label}</button>)}
       </nav>}
     </div>
