@@ -668,7 +668,8 @@ setColor("#55cc88")'></textarea></label>
   <input id="projectPicker" type="file" accept=".flowproj,.json" hidden>
   <div id="toast" class="toast"></div>
 
-  <script>
+  <script type="module">
+  import { runFlow as executeFlowCore } from '../../packages/flow-core/src/flow-core.ts';
   'use strict';
 
   // ------------------------------------------------------------
@@ -1735,7 +1736,11 @@ Their action must be one of the engine's supported actions.
     const source = $('codeEditor').value;
     files[activeFile] = source;
     try {
-      const result = checkFlow(source, { executeSideEffects: true });
+      const result = executeFlowCore(source, { onAsk: (prompt) => window.prompt(prompt) ?? '' });
+      if (result.diagnostics.length) {
+        const diagnostic = result.diagnostics[0];
+        throw new FlowError(diagnostic.message, diagnostic.line, 1);
+      }
       setDiagnostics([]);
       setBottomMode('console'); $('consoleContent').textContent = '';
       result.output.forEach(line => log(line, 'ok'));
@@ -1749,24 +1754,28 @@ Their action must be one of the engine's supported actions.
     }
   }
   function checkFlowButton() {
-    try {
-      checkFlow($('codeEditor').value);
+    const result = executeFlowCore($('codeEditor').value, {}, { maxSteps: 5000, maxLoopIterations: 500 });
+    if (result.diagnostics.length) {
+      const diagnostic = result.diagnostics[0];
+      const problem = new FlowError(diagnostic.message, diagnostic.line, 1);
+      setDiagnostics(flowErrorDiagnostic(problem)); setBottomMode('errors');
+      setStatus('Problem at line ' + problem.line);
+    } else {
       setDiagnostics([]); setBottomMode('errors');
       diagnostics = [];
       renderProblems();
       setStatus('No Flow errors found');
-    } catch (error) {
-      const problem = error instanceof FlowError ? error : new FlowError(error.message || String(error));
-      setDiagnostics(flowErrorDiagnostic(problem)); setBottomMode('errors');
-      setStatus('Problem at line ' + problem.line);
     }
   }
   let syntaxTimer = null;
   function validateWhileTyping() {
     clearTimeout(syntaxTimer);
     syntaxTimer = setTimeout(() => {
-      try { checkFlow($('codeEditor').value); setDiagnostics([]); }
-      catch (error) { setDiagnostics(flowErrorDiagnostic(error)); }
+      const result = executeFlowCore($('codeEditor').value, {}, { maxSteps: 3000, maxLoopIterations: 300 });
+      if (result.diagnostics.length) {
+        const diagnostic = result.diagnostics[0];
+        setDiagnostics(flowErrorDiagnostic(new FlowError(diagnostic.message, diagnostic.line, 1)));
+      } else setDiagnostics([]);
     }, 180);
   }
 
