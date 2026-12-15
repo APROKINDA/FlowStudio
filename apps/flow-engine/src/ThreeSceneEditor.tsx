@@ -256,10 +256,12 @@ export default function ThreeSceneEditor() {
       const loaded = loader.parse(JSON.parse(raw));
       const scene = sceneRef.current;
       if (!scene) return;
+      const helper = transformRef.current?.getHelper();
       const keep = scene.children.filter((o) => !o.userData.editorObject);
       const incoming = loaded.children.filter((o: THREE.Object3D) => o.userData.editorObject);
       scene.clear();
       keep.forEach((o) => scene.add(o));
+      if (helper && !scene.children.includes(helper)) scene.add(helper);
       incoming.forEach((o: THREE.Object3D) => scene.add(o));
       selectObject(incoming[0] ?? null);
       setNotice("Saved scene restored");
@@ -327,7 +329,7 @@ export default function ThreeSceneEditor() {
       <div style={{ padding: "7px 10px", borderTop: "1px solid #334155", color: "#94a3b8", fontSize: 11 }}>{notice} · Drag to orbit · Pinch/scroll to zoom · Select objects to inspect</div>
     </div>
 
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 8 }}>
       <section style={{ ...panel, padding: 10, minWidth: 0 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 5, marginBottom: 8 }}>
           <strong style={{ fontSize: 13 }}>Hierarchy</strong>
