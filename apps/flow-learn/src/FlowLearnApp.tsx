@@ -1,170 +1,76 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { FlowDiagnostic, runFlow } from "../../../packages/flow-core/src/flow-core";
 
-interface Lesson {
-  id: string;
-  title: string;
-  xp: number;
-  explanation: string;
-  starterCode: string;
-  expectedOutputLine: string;
-}
-
+type Lesson = { id:string; title:string; subtitle:string; xp:number; concept:string; explanation:string; task:string; code:string; expected:string[]; hint:string };
 const LESSONS: Lesson[] = [
-  {
-    id: "vars-str",
-    title: "1. Variables & Bare Strings",
-    xp: 25,
-    explanation: 'In Flow, unquoted words in Str assignments become literal text (Str name=adam), and re-declaring overwrites the value.',
-    starterCode: `Str name=unknown
-Str name=adam
-Say(name)`,
-    expectedOutputLine: "adam",
-  },
-  {
-    id: "lists-0",
-    title: "2. Typed Lists (0-Based)",
-    xp: 35,
-    explanation: "Lists start at index 0. Use list str names[adam,mohamed,sara] and read items with names[0].",
-    starterCode: `list str names[adam,mohamed,sara]
-Say(names[0])`,
-    expectedOutputLine: "adam",
-  },
-  {
-    id: "private-reveal",
-    title: "3. Private & Reveal",
-    xp: 45,
-    explanation: "Private variables are encoded automatically. Use Reveal(...) when you want to read the decrypted value.",
-    starterCode: `Private str code=1234
-Say(Reveal(code))`,
-    expectedOutputLine: "1234",
-  },
-  {
-    id: "funcs",
-    title: "4. Functions with Func",
-    xp: 50,
-    explanation: "Declare functions with Func name { ... } and call them with name().",
-    starterCode: `Func greeting {
-  Say("hello")
-}
-greeting()`,
-    expectedOutputLine: "hello",
-  },
+{id:"hello",title:"Your first Flow program",subtitle:"Print your first message",xp:20,concept:"Say()",explanation:"Every program starts somewhere. Say() prints a value to the terminal. Put text inside double quotes.",task:"Change the message so the terminal prints: Hello, Flow!",code:'Say("Change this message")',expected:["Hello, Flow!"],hint:'Use Say("Hello, Flow!") and keep the quotation marks.'},
+{id:"comments",title:"Comments",subtitle:"Leave notes in your code",xp:20,concept:"// comments",explanation:"Comments are notes for humans. Flow ignores everything after // on a line.",task:"Keep the comment, then print: Comments are useful.",code:'// My first code note\nSay("Write your message here")',expected:["Comments are useful"],hint:'Replace the text inside Say() with "Comments are useful".'},
+{id:"strings",title:"Text variables",subtitle:"Store and reuse words",xp:25,concept:"Str",explanation:"A variable is a named value. Use Str to store text. Unquoted words in a Str assignment are treated as literal text.",task:"Set name to Nova, then print it.",code:"Str name=unknown\nSay(name)",expected:["Nova"],hint:"Change unknown to Nova."},
+{id:"integers",title:"Whole numbers",subtitle:"Work with Int values",xp:25,concept:"Int",explanation:"Use Int for whole numbers. You can use the value in expressions and print it.",task:"Set score to 120 and print score.",code:"Int score=10\nSay(score)",expected:["120"],hint:"Change 10 to 120."},
+{id:"update",title:"Updating variables",subtitle:"Give a variable a new value",xp:30,concept:"Re-declaration",explanation:"Declaring the same typed variable again updates its value. The latest value is the one you read.",task:"Update lives from 3 to 5. Print 5.",code:"Int lives=3\nInt lives=4\nSay(lives)",expected:["5"],hint:"Add Int lives=5 before Say(lives)."},
+{id:"math",title:"Do the math",subtitle:"Use arithmetic expressions",xp:30,concept:"+ - * / %",explanation:"Flow can calculate with numbers. Use + to add, - to subtract, * to multiply, / to divide, and % for a remainder.",task:"Make the expression print 42.",code:"Int answer=6*7\nSay(answer)",expected:["42"],hint:"Six multiplied by seven is 42. Try changing the expression."},
+{id:"float",title:"Decimal numbers",subtitle:"Meet Float",xp:30,concept:"Float",explanation:"Use Float when a number can contain a decimal part.",task:"Set speed to 2.5 and print it.",code:"Float speed=1.2\nSay(speed)",expected:["2.5"],hint:"Change 1.2 to 2.5."},
+{id:"bool",title:"True or false?",subtitle:"Use Bool values",xp:35,concept:"Bool",explanation:"A Bool stores true or false. Booleans help your program make decisions.",task:"Set unlocked to true and print it.",code:"Bool unlocked=false\nSay(unlocked)",expected:["true"],hint:"Change false to true. Do not use quotation marks."},
+{id:"if",title:"Make a decision",subtitle:"Your first If statement",xp:40,concept:"If / Else",explanation:"If checks a Boolean condition. Code inside its braces runs only when the condition is true. Else handles the other case.",task:"Make the condition true so the terminal prints Access granted.",code:'Bool hasKey=false\nIf hasKey == true {\n  Say("Access granted")\n}\nElse {\n  Say("Access denied")\n}',expected:["Access granted"],hint:"Set hasKey to true on the first line."},
+{id:"repeat",title:"Repeat the action",subtitle:"Loops without copy-paste",xp:45,concept:"Repeat",explanation:"Repeat runs a block a chosen number of times. Put the repeated statements inside braces.",task:"Make Flow! appear three times.",code:'Repeat 2 {\n  Say("Flow!")\n}',expected:["Flow!","Flow!","Flow!"],hint:"Change Repeat 2 to Repeat 3."},
+{id:"lists",title:"Keep things in a list",subtitle:"Create and read lists",xp:50,concept:"list str",explanation:"Lists store multiple values under one name. Flow lists use zero-based indexes, so the first item is at index 0.",task:"Print the second item: engine.",code:"list str tools[editor,engine,game]\nSay(tools[0])",expected:["engine"],hint:"The second item has index 1. Change tools[0] to tools[1]."},
+{id:"functions",title:"Build a function",subtitle:"Give reusable code a name",xp:55,concept:"Func",explanation:"A function groups statements so you can run them by calling its name. Define it with Func name { ... }.",task:"Make the function print Welcome to Flow, then call it.",code:'Func welcome {\n  Say("Hello")\n}\nwelcome()',expected:["Welcome to Flow"],hint:'Change the text inside Say() to "Welcome to Flow".'},
+{id:"private",title:"Private values",subtitle:"Store and reveal private text",xp:60,concept:"Private / Reveal",explanation:"Private marks a value for private storage in the interpreter. Reveal() reads the original value when you explicitly need it.",task:"Store the word flow privately and print Reveal(secret).",code:"Private Str secret=hidden\nSay(Reveal(secret))",expected:["flow"],hint:"Change hidden to flow."}
 ];
+const GAME_MODULES = [
+["2D foundations","Sprites, coordinates, scenes and the 2D workspace"],
+["2D movement","Move objects, handle input and build interactions"],
+["2D physics","Colliders, gravity, collisions and physics settings"],
+["3D foundations","Objects, transforms, cameras, lights and materials"],
+["3D worlds","Build scenes with models, hierarchy and assets"],
+["Game logic","Connect Flow scripts to objects and create playable projects"]
+];
+const KEY="flow-learn-progress-v2";
 
-export default function FlowLearnApp() {
-  const [currentIdx, setCurrentIdx] = useState(0);
-  const [code, setCode] = useState(LESSONS[0].starterCode);
-  const [output, setOutput] = useState<string[]>([]);
-  const [diagnostics, setDiagnostics] = useState<FlowDiagnostic[]>([]);
-  const [xp, setXp] = useState(0);
-  const [completedIds, setCompletedIds] = useState<string[]>([]);
-  const [statusMsg, setStatusMsg] = useState("");
-
-  const lesson = LESSONS[currentIdx];
-
-  function selectLesson(idx: number) {
-    setCurrentIdx(idx);
-    setCode(LESSONS[idx].starterCode);
-    setOutput([]);
-    setDiagnostics([]);
-    setStatusMsg("");
-  }
-
-  function handleCheck() {
-    const res = runFlow(code);
-    setOutput(res.output);
-    setDiagnostics(res.diagnostics);
-
-    if (res.diagnostics.length > 0) {
-      setStatusMsg(`Fix error on line ${res.diagnostics[0].line} to earn XP.`);
-      return;
-    }
-
-    if (res.output.includes(lesson.expectedOutputLine)) {
-      if (!completedIds.includes(lesson.id)) {
-        setCompletedIds((prev) => [...prev, lesson.id]);
-        setXp((prev) => prev + lesson.xp);
-      }
-      setStatusMsg(`Nice work! Output matched "${lesson.expectedOutputLine}" (+${lesson.xp} XP).`);
-    } else {
-      setStatusMsg(`Expected output containing "${lesson.expectedOutputLine}".`);
-    }
-  }
-
-  return (
-    <div style={{ minHeight: "100vh", background: "#0b1120", color: "#e2e8f0", fontFamily: "sans-serif", padding: 14 }}>
-      <header style={{ maxWidth: 920, margin: "0 auto 14px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "linear-gradient(110deg, #0f172a 0%, #172554 100%)", border: "1px solid #334155", padding: "10px 14px", borderRadius: 10 }}>
-        <div>
-          <strong style={{ fontSize: 18 }}>Flow Learn</strong>
-          <div style={{ fontSize: 12, color: "#94a3b8" }}>Interactive Flow v1.0 Lessons</div>
-        </div>
-        <div style={{ background: "#0f172a", padding: "6px 12px", borderRadius: 999, border: "1px solid #38bdf8", color: "#38bdf8", fontWeight: 700 }}>
-          ⚡ {xp} XP
-        </div>
-      </header>
-
-      <div style={{ maxWidth: 920, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 14 }}>
-        <aside style={{ background: "#0f172a", border: "1px solid #334155", borderRadius: 10, padding: 12 }}>
-          <div style={{ fontWeight: 700, marginBottom: 8 }}>Skill Path</div>
-          {LESSONS.map((item, idx) => {
-            const done = completedIds.includes(item.id);
-            const active = idx === currentIdx;
-            return (
-              <button
-                key={item.id}
-                onClick={() => selectLesson(idx)}
-                style={{
-                  width: "100%", textAlign: "left", padding: "10px 12px", marginBottom: 8,
-                  borderRadius: 8, border: active ? "1px solid #38bdf8" : "1px solid #334155",
-                  background: active ? "#172554" : "#0f172a", color: "#f8fafc",
-                  cursor: "pointer", display: "flex", justifyContent: "space-between",
-                }}
-              >
-                <span>{item.title}</span>
-                <span>{done ? "✅" : `+${item.xp}`}</span>
-              </button>
-            );
-          })}
-        </aside>
-
-        <section style={{ background: "#111827", border: "1px solid #1f2937", borderRadius: 10, padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>{lesson.title}</h2>
-          <p style={{ margin: 0, color: "#cbd5e1", lineHeight: 1.5 }}>{lesson.explanation}</p>
-          <textarea
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            rows={6}
-            spellCheck={false}
-            style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #334155", background: "#0b1120", color: "#e2e8f0", fontFamily: "monospace", fontSize: 14 }}
-          />
-          <div style={{ display: "flex", gap: 8 }}>
-            <button onClick={handleCheck} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "#0284c7", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
-              Run &amp; Check
-            </button>
-            {currentIdx < LESSONS.length - 1 && (
-              <button onClick={() => selectLesson(currentIdx + 1)} style={{ padding: "8px 14px", borderRadius: 8, border: "1px solid #475569", background: "transparent", color: "#e2e8f0", cursor: "pointer" }}>
-                Next Lesson →
-              </button>
-            )}
-          </div>
-          {statusMsg && (
-            <div style={{ padding: 10, borderRadius: 8, background: "#172554", color: "#bae6fd", fontSize: 13 }}>
-              {statusMsg}
-            </div>
-          )}
-          <div style={{ background: "#0b1120", border: "1px solid #334155", borderRadius: 8, padding: 10, fontFamily: "monospace", fontSize: 13 }}>
-            {diagnostics.map((d, i) => (
-              <div key={i} style={{ color: "#f87171", textDecoration: "wavy underline #ef4444" }}>
-                Error line {d.line} ... {d.message}
-              </div>
-            ))}
-            {output.map((line, i) => (
-              <div key={i} style={{ color: "#86efac" }}>{line}</div>
-            ))}
-          </div>
-        </section>
-      </div>
-    </div>
-  );
+export default function FlowLearnApp(){
+ const [index,setIndex]=useState(0),[code,setCode]=useState(LESSONS[0].code),[output,setOutput]=useState<string[]>([]),[errors,setErrors]=useState<FlowDiagnostic[]>([]);
+ const [xp,setXp]=useState(0),[completed,setCompleted]=useState<string[]>([]),[result,setResult]=useState(""),[resultType,setResultType]=useState(""),[hint,setHint]=useState(false);
+ const [course,setCourse]=useState("flow"),[catalog,setCatalog]=useState(true),[mobile,setMobile]=useState("learn");
+ const lesson=LESSONS[index],done=LESSONS.filter(l=>completed.includes(l.id)).length,progress=Math.round(done/LESSONS.length*100);
+ useEffect(()=>{try{const s=localStorage.getItem(KEY);if(s){const p=JSON.parse(s);if(Array.isArray(p.completed))setCompleted(p.completed);if(typeof p.xp==="number")setXp(p.xp)}}catch{}},[]);
+ useEffect(()=>{try{localStorage.setItem(KEY,JSON.stringify({completed,xp}))}catch{}},[completed,xp]);
+ function openLesson(n:number){const i=Math.max(0,Math.min(LESSONS.length-1,n));setIndex(i);setCode(LESSONS[i].code);setOutput([]);setErrors([]);setResult("");setHint(false);setCourse("flow");setCatalog(false);setMobile("learn")}
+ function check(){const r=runFlow(code,{onAsk:p=>window.prompt(p)??""});setOutput(r.output);setErrors(r.diagnostics);
+  if(r.diagnostics.length){setResultType("bad");setResult("There is an error in your code. Check the terminal and try again.");return}
+  if(!lesson.expected.every(x=>r.output.includes(x))){setResultType("bad");setResult("Your program ran, but the output does not match the challenge yet.");return}
+  if(!completed.includes(lesson.id)){setCompleted(p=>p.includes(lesson.id)?p:[...p,lesson.id]);setXp(p=>p+lesson.xp)}
+  setResultType("good");setResult(completed.includes(lesson.id)?"Challenge passed again. Nice practice!":"Challenge complete! +" + lesson.xp + " XP earned.");
+ }
+ function reset(){setCode(lesson.code);setOutput([]);setErrors([]);setResult("");}
+ const lineCount=code.split("\n").length;
+ return <div className="fl"><style>{css}</style>
+ <header className="top"><button className="brand" onClick={()=>{setCatalog(true);setCourse("flow")}}><i>F</i><span><b>Flow Learn</b><small>Learn by building</small></span></button><div className="topmid"><em/> INTERACTIVE LESSONS <small>FLOW 1.0</small></div><div className="stats"><b>⚡ {xp} <small>XP</small></b><b>✓ {done}/{LESSONS.length} <small>DONE</small></b></div></header>
+ <div className="shell">
+ <aside className={mobile==="code"?"hideMobile":""}>
+ <button className="navlink" onClick={()=>{setCatalog(true);setCourse("flow")}}>⌂　Learning paths</button>
+ <label>YOUR LEARNING PATH</label><button className="path" onClick={()=>{setCatalog(false);setCourse("flow")}}><i>⌘</i><span><b>Flow fundamentals</b><small>{done} of {LESSONS.length} lessons</small></span></button>
+ <div className="progress"><span>COURSE PROGRESS</span><b>{progress}%</b><div><i style={{width:progress+"%"}}/></div></div>
+ <label>LESSONS</label><div className="lessonList">{LESSONS.map((l,i)=><button className={index===i&&!catalog&&course==="flow"?"selected":""} onClick={()=>openLesson(i)} key={l.id}><i className={completed.includes(l.id)?"checked":""}>{completed.includes(l.id)?"✓":i+1}</i><span><b>{l.title}</b><small>{l.subtitle}</small></span><small>{completed.includes(l.id)?"✓":l.xp+" XP"}</small></button>)}</div>
+ <div className="profile"><i>F</i><span><b>Flow learner</b><small>Keep learning, one line at a time</small></span></div>
+ </aside>
+ <main className={mobile==="code"?"codeMode":""}>
+ {catalog?<section className="catalog"><small className="eyebrow">WELCOME TO FLOW LEARN</small><h1>Choose your learning path.</h1><p>Short lessons, hands-on challenges, and a real Flow coding terminal. Learn one concept at a time.</p>
+ <div className="cards"><button onClick={()=>{setCatalog(false);openLesson(0)}}><i>⌘</i><small>LANGUAGE · BEGINNER</small><h2>Flow fundamentals</h2><p>Learn variables, expressions, decisions, loops, lists and functions by writing real Flow code.</p><footer>{LESSONS.length} lessons <b>Start learning →</b></footer></button><button className="gameCard" onClick={()=>{setCatalog(false);setCourse("games")}}><i>◈</i><small>GAME DEVELOPMENT · SEPARATE COURSE</small><h2>2D &amp; 3D game development</h2><p>A separate path for the Flow Engine: scenes, sprites, 3D objects, transforms, physics and game logic.</p><footer>6 modules planned <b>View course →</b></footer></button></div></section>
+ :course==="games"?<section className="catalog"><button className="back" onClick={()=>{setCourse("flow");setCatalog(true)}}>← All learning paths</button><small className="eyebrow">SEPARATE COURSE · GAME DEVELOPMENT</small><h1>2D &amp; 3D game development</h1><p>This course is separate from Flow language fundamentals. It focuses on the Flow Engine's visual workspace and building interactive scenes.</p><div className="modules">{GAME_MODULES.map((m,i)=><div key={m[0]}><i>{String(i+1).padStart(2,"0")}</i><span><b>{m[0]}</b><small>{m[1]}</small></span><small>COURSE MODULE</small></div>)}</div><div className="notice"><b>Separate learning track</b><p>The coding terminal in Flow fundamentals stays focused on raw Flow code. 2D and 3D editing belong in this separate game-development course.</p></div></section>
+ :<><div className="crumb"><button onClick={()=>setCatalog(true)}>Learning paths</button> / Flow fundamentals / {lesson.title}</div><div className="layout">
+ <section className="lesson"><div className="meta"><b>UNIT {Math.floor(index/4)+1}</b><b>⚡ {lesson.xp} XP</b><small>LESSON {index+1} OF {LESSONS.length}</small></div><h1>{lesson.title}</h1><p className="subtitle">{lesson.subtitle}</p>
+ <div className="concept"><i>✦</i><span><small>THE CONCEPT</small><b>{lesson.concept}</b></span></div><p className="explain">{lesson.explanation}</p><small className="challengeLabel">YOUR CHALLENGE</small><div className="challenge"><i>⌘</i><p>{lesson.task}</p></div>
+ <button className="hint" onClick={()=>setHint(!hint)}>Need a hint? <b>{hint?"−":"+"}</b></button>{hint&&<div className="hintText">{lesson.hint}</div>}
+ <div className="lessonActions"><button disabled={index===0} onClick={()=>openLesson(index-1)}>← Previous</button>{completed.includes(lesson.id)&&index<LESSONS.length-1?<button className="primary" onClick={()=>openLesson(index+1)}>Next lesson →</button>:<button className="primary" onClick={()=>{setMobile("code");document.getElementById("flow-code")?.focus()}}>Try it yourself →</button>}</div></section>
+ <section className="workspace"><div className="workHead"><span><b>⌁　Code playground</b><small>main.flow</small></span><button onClick={reset}>↺ Reset</button></div><div className="editorLabel"><span>FLOW CODE</span><span>RAW EDITOR</span></div><div className="editor"><div className="numbers">{Array.from({length:lineCount},(_,i)=><span key={i}>{i+1}</span>)}</div><textarea id="flow-code" value={code} onChange={e=>{setCode(e.target.value);setResult("")}} spellCheck={false} autoCapitalize="off" autoCorrect="off" aria-label="Flow code editor"/></div>
+ <div className="runbar"><span><i/> Ready to run</span><button onClick={check}>▶ Run &amp; check</button></div><div className="terminal"><div className="termHead"><span><i/> TERMINAL</span><button onClick={()=>{setOutput([]);setErrors([]);setResult("")}}>Clear</button></div><div className="termBody">{!output.length&&!errors.length?<small>Your program output will appear here...</small>:null}{output.map((x,i)=><div className="out" key={i}>›　{x}</div>)}{errors.map((e,i)=><div className="err" key={i}>Error on line {e.line}: {e.message}</div>)}</div>{result&&<div className={"result "+resultType}>{resultType==="good"?"✓ ":"! "}{result}</div>}</div><div className="workFoot"><span>Flow interpreter</span><span>● Local execution</span></div></section></div>
+ <div className="bottomProgress"><span>YOUR PROGRESS</span><b>{done} / {LESSONS.length} lessons completed</b><div><i style={{width:progress+"%"}}/></div></div></>}
+ </main></div>
+ <nav className="mobileNav"><button className={mobile==="learn"?"active":""} onClick={()=>setMobile("learn")}>▤<small>Learn</small></button><button className={mobile==="code"?"active":""} onClick={()=>setMobile("code")}>⌘<small>Code</small></button><button onClick={()=>{setCatalog(true);setMobile("learn")}}>◈<small>Courses</small></button></nav></div>
 }
+
+const css=String.raw\`
+*{box-sizing:border-box}.fl{min-height:100vh;background:#0b1120;color:#e2e8f0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px}.top{height:66px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;background:linear-gradient(110deg,#0f172a,#172554);border-bottom:1px solid #334155;position:sticky;top:0;z-index:5}.brand{display:flex;align-items:center;gap:10px;border:0;background:none;color:#f8fafc;text-align:left;cursor:pointer;padding:0}.brand i{width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#38bdf8,#2563eb);display:grid;place-items:center;font-weight:900;font-size:20px;color:#061326;font-style:normal}.brand b,.brand small{display:block}.brand b{font-size:15px}.brand small{font-size:10px;color:#94a3b8;margin-top:2px}.topmid{display:flex;align-items:center;gap:8px;color:#a5b4c8;font-size:10px;letter-spacing:1px}.topmid em,.runbar i,.termHead i{width:7px;height:7px;background:#22c55e;border-radius:50%;display:inline-block}.topmid small{font-size:9px;color:#7dd3fc;border:1px solid #164e63;padding:3px 6px;border-radius:4px}.stats{display:flex;gap:17px}.stats b{font-size:12px}.stats small{font-size:8px;color:#71849e;letter-spacing:1px}.shell{display:grid;grid-template-columns:278px minmax(0,1fr);min-height:calc(100vh - 66px)}aside{background:#0d1627;border-right:1px solid #263449;padding:18px 12px;display:flex;flex-direction:column;min-height:calc(100vh - 66px);height:calc(100vh - 66px);position:sticky;top:66px;overflow:auto}aside .navlink{height:38px;border:0;border-radius:7px;background:transparent;color:#aebdd0;text-align:left;padding:0 12px;font-weight:600;cursor:pointer}aside label{font-size:9px;letter-spacing:1.4px;color:#64748b;font-weight:800;margin:25px 9px 10px}.path{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border:1px solid #263b58;background:#111f34;border-radius:8px;color:#e2e8f0;text-align:left;cursor:pointer}.path i{width:34px;height:34px;display:grid;place-items:center;background:#12375a;color:#7dd3fc;border-radius:8px;font-size:20px;font-style:normal}.path span{flex:1}.path b,.path small{display:block}.path b{font-size:12px}.path small{font-size:10px;color:#8da1ba;margin-top:3px}.progress{padding:14px 5px 0;font-size:9px;color:#71849e;letter-spacing:.8px}.progress b{float:right;color:#7dd3fc}.progress div,.bottomProgress div{height:5px;background:#1e293b;border-radius:8px;overflow:hidden;margin-top:9px}.progress div i,.bottomProgress div i{display:block;height:100%;background:linear-gradient(90deg,#0ea5e9,#3b82f6)}.lessonList{display:flex;flex-direction:column;gap:3px}.lessonList button{display:flex;align-items:center;gap:9px;padding:8px 7px;border:1px solid transparent;border-radius:7px;background:transparent;color:#b9c7d8;text-align:left;cursor:pointer;width:100%;min-width:0}.lessonList button.selected{background:#152b49;border-color:#234a75;color:#f8fafc}.lessonList button>i{width:23px;height:23px;flex:0 0 23px;border-radius:50%;border:1px solid #42536b;display:grid;place-items:center;font-size:10px;color:#93a4ba;font-style:normal}.lessonList button>i.checked{background:#064e3b;border-color:#059669;color:#a7f3d0}.lessonList button span{min-width:0;flex:1}.lessonList button b,.lessonList button small{display:block}.lessonList button b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lessonList button small{font-size:9px;color:#71849e;margin-top:3px}.lessonList button>small{font-size:9px;color:#7dd3fc;white-space:nowrap}.profile{margin-top:auto;border-top:1px solid #263449;padding:14px 5px 2px;display:flex;align-items:center;gap:9px}.profile>i{width:30px;height:30px;border-radius:50%;background:#164e63;color:#bae6fd;display:grid;place-items:center;font-weight:800;font-style:normal}.profile b,.profile small{display:block}.profile b{font-size:11px}.profile small{font-size:9px;color:#71849e;margin-top:2px}main{min-width:0;padding:20px clamp(16px,3vw,42px) 34px;max-width:1500px;width:100%;margin:0 auto}.crumb{display:flex;gap:8px;color:#64748b;font-size:11px;margin:2px 0 24px}.crumb button,.back{background:none;border:0;color:#7dd3fc;cursor:pointer;font-size:11px;padding:0}.layout{display:grid;grid-template-columns:minmax(270px,.88fr) minmax(360px,1.12fr);gap:clamp(20px,3vw,42px);align-items:start}.lesson{max-width:590px;padding:5px 0}.meta{display:flex;align-items:center;gap:9px;margin-bottom:17px}.meta b{font-size:9px;padding:5px 8px;border-radius:5px;letter-spacing:.8px;color:#7dd3fc;background:#102b46;border:1px solid #164e63}.meta b:nth-child(2){color:#fbbf24;background:#302712;border-color:#594318}.meta small{margin-left:auto;font-size:9px;letter-spacing:1px;color:#64748b}.lesson h1,.catalog h1{font-size:clamp(25px,3vw,36px);line-height:1.16;letter-spacing:-.8px;margin:0;color:#f8fafc}.subtitle{margin:9px 0 23px;color:#8fa3bd;font-size:14px}.concept{display:flex;align-items:center;gap:12px;padding:13px 15px;border:1px solid #284260;background:linear-gradient(110deg,#11243c,#101d32);border-radius:9px;margin-bottom:17px}.concept>i{width:32px;height:32px;display:grid;place-items:center;border-radius:8px;background:#12375a;color:#7dd3fc;font-size:17px;font-style:normal}.concept small,.concept b{display:block}.concept small{font-size:8px;letter-spacing:1.2px;color:#7c91ad;margin-bottom:4px}.concept b{font-size:14px;color:#bae6fd}.explain{color:#bdc9d8;line-height:1.75;font-size:13px;margin:0 0 23px}.challengeLabel{font-size:9px;letter-spacing:1.3px;color:#7dd3fc;font-weight:800}.challenge{display:flex;gap:11px;align-items:flex-start;padding:14px;margin-top:9px;border:1px solid #334155;background:#111c2d;border-radius:9px}.challenge i{width:28px;height:28px;flex:0 0 28px;border-radius:7px;background:#1e3a5f;color:#93c5fd;display:grid;place-items:center;font-style:normal}.challenge p{margin:3px 0 0;color:#e2e8f0;line-height:1.6;font-size:13px}.hint{display:flex;justify-content:space-between;width:100%;padding:13px 2px;border:0;border-bottom:1px solid #243247;background:transparent;color:#8db9df;text-align:left;font-size:12px;cursor:pointer}.hint b{font-size:17px}.hintText{padding:11px 13px;background:#132238;border:1px solid #284260;border-top:0;color:#b9cde3;font-size:12px;line-height:1.6}.lessonActions{display:flex;justify-content:space-between;gap:10px;margin-top:22px}.lessonActions button{padding:10px 15px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;background:#172235;border:1px solid #334155;color:#cbd5e1}.lessonActions button:disabled{opacity:.35;cursor:not-allowed}.lessonActions .primary{background:#0284c7;border-color:#0ea5e9;color:white}.workspace{background:#0d1625;border:1px solid #304158;border-radius:10px;overflow:hidden;box-shadow:0 14px 40px #02061755;min-width:0}.workHead{height:49px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;background:#152238;border-bottom:1px solid #304158}.workHead span{display:flex;align-items:center;gap:9px}.workHead b{font-size:12px}.workHead small{font-size:10px;color:#71849e;border-left:1px solid #40516a;padding-left:9px}.workHead button{border:1px solid #3a4c65;border-radius:5px;background:#1a2a40;color:#b8c8dc;padding:5px 9px;font-size:10px;cursor:pointer}.editorLabel{height:29px;display:flex;align-items:center;justify-content:space-between;padding:0 13px;color:#71849e;font-size:8px;letter-spacing:1.2px;border-bottom:1px solid #243449}.editorLabel span:last-child{color:#38bdf8}.editor{display:flex;min-height:210px;max-height:360px;background:#08111e}.numbers{width:38px;flex:0 0 38px;padding:13px 9px 13px 0;text-align:right;display:flex;flex-direction:column;color:#52647e;font:12px/22px ui-monospace,Consolas,monospace;user-select:none}.editor textarea{flex:1;min-width:0;min-height:210px;resize:vertical;border:0;outline:0;background:transparent;color:#dbeafe;padding:13px 12px 13px 0;font:13px/22px ui-monospace,Consolas,monospace;tab-size:2;white-space:pre;overflow:auto;caret-color:#38bdf8}.runbar{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:#101c2d;border-top:1px solid #243449}.runbar span{font-size:10px;color:#8ca1bb}.runbar i,.termHead i{width:6px;height:6px;margin-right:6px}.runbar button{border:1px solid #0ea5e9;background:#0284c7;color:white;padding:8px 13px;border-radius:6px;font-size:11px;font-weight:750;cursor:pointer}.terminal{border-top:1px solid #304158;background:#080f1b}.termHead{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-bottom:1px solid #1d2a3d}.termHead span{font-size:8px;letter-spacing:1.2px;color:#90a4bd}.termHead button{border:0;background:none;color:#64748b;font-size:9px;cursor:pointer}.termBody{min-height:83px;max-height:170px;overflow:auto;padding:11px 13px;font:12px/1.8 ui-monospace,Consolas,monospace}.termBody>small{color:#52647e}.out{color:#a7f3d0;white-space:pre-wrap;overflow-wrap:anywhere}.err{color:#fca5a5}.result{padding:9px 12px;border-top:1px solid #263449;font-size:11px;line-height:1.5}.result.good{background:#092a25;color:#86efac}.result.bad{background:#301b20;color:#fca5a5}.workFoot{display:flex;justify-content:space-between;padding:7px 12px;background:#101c2d;color:#657991;font-size:9px}.bottomProgress{margin:28px 0 0;padding-top:15px;border-top:1px solid #263449;max-width:590px;font-size:9px;letter-spacing:.7px;color:#71849e}.bottomProgress b{float:right;color:#b8c8dc;font-size:10px;letter-spacing:0}.catalog{max-width:960px;margin:30px auto}.eyebrow{font-size:10px;letter-spacing:1.5px;color:#38bdf8;font-weight:800}.catalog h1{margin-top:12px}.catalog>p{max-width:620px;color:#9aabc0;line-height:1.7;font-size:14px;margin:12px 0 28px}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.cards button{padding:20px;text-align:left;border:1px solid #304158;border-radius:11px;background:linear-gradient(145deg,#13243b,#0f1929);color:#e2e8f0;cursor:pointer;min-height:225px;display:flex;flex-direction:column}.cards button:hover{border-color:#0ea5e9}.cards button>i{width:42px;height:42px;display:grid;place-items:center;border-radius:10px;background:#12375a;color:#7dd3fc;font-size:23px;margin-bottom:18px;font-style:normal}.cards button>small{font-size:8px;letter-spacing:1px;color:#7dd3fc;font-weight:800}.cards h2{font-size:19px;margin:8px 0}.cards p{font-size:12px;line-height:1.65;color:#9aabc0;margin:0 0 20px}.cards footer{margin-top:auto;padding-top:13px;border-top:1px solid #2b3b52;display:flex;justify-content:space-between;font-size:10px;color:#8295ad}.cards footer b{color:#7dd3fc}.cards .gameCard>i{background:#28234b;color:#c4b5fd}.cards .gameCard>small,.cards .gameCard footer b{color:#c4b5fd}.back{margin-bottom:25px}.modules{border:1px solid #2c3e56;border-radius:9px;overflow:hidden}.modules>div{display:flex;align-items:center;gap:14px;padding:15px;background:#101c2d;border-bottom:1px solid #26364c}.modules>div:last-child{border:0}.modules>div>i{font:12px ui-monospace,monospace;color:#7dd3fc;font-style:normal}.modules span{flex:1}.modules b,.modules span small{display:block}.modules b{font-size:12px}.modules span small{font-size:10px;color:#879bb4;margin-top:4px}.modules>div>small{font-size:8px;letter-spacing:.8px;color:#9b8bd8}.notice{padding:15px;margin-top:15px;background:#171a32;border:1px solid #38345e;border-radius:8px}.notice b{font-size:12px;color:#c4b5fd}.notice p{font-size:11px;color:#a8a4c4;line-height:1.6;margin:6px 0 0}.mobileNav{display:none}
+@media(max-width:1000px){.shell{grid-template-columns:245px minmax(0,1fr)}main{padding:18px 20px 30px}.layout{grid-template-columns:1fr;gap:22px}.lesson{max-width:720px}.workspace{max-width:800px}.bottomProgress{max-width:720px}}
+@media(max-width:700px){.top{height:58px;padding:0 12px}.topmid{display:none}.shell{display:block;min-height:calc(100vh - 112px)}aside{position:relative;top:auto;height:auto;min-height:0;border-right:0;border-bottom:1px solid #263449;padding:0;display:block}aside .navlink,aside label,.path,.progress,.lessonList,.profile{display:none}main{padding:17px 13px 28px}.crumb{margin-bottom:18px}.meta{gap:6px}.meta small{font-size:8px}.lesson h1{font-size:27px}.subtitle{font-size:12px;margin-bottom:17px}.workspace{border-radius:8px}.editor{min-height:190px}.editor textarea{min-height:190px;font-size:12px}.mobileNav{display:grid;position:fixed;z-index:8;bottom:0;left:0;right:0;grid-template-columns:repeat(3,1fr);height:54px;background:#101c2d;border-top:1px solid #334155;padding-bottom:env(safe-area-inset-bottom)}.mobileNav button{border:0;background:transparent;color:#8397b0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:17px}.mobileNav button small{font-size:9px}.mobileNav button.active{color:#7dd3fc}.fl{padding-bottom:54px}.hideMobile{display:none}.codeMode .crumb,.codeMode .lesson,.codeMode .bottomProgress{display:none}.codeMode .layout{display:block}.codeMode .workspace{margin-top:0}.cards{grid-template-columns:1fr}.catalog{margin:15px auto}.catalog h1{font-size:27px}.catalog>p{font-size:12px}.modules>div{padding:12px;gap:9px}.modules>div>small{display:none}}
+\`;
