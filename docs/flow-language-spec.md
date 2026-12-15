@@ -77,7 +77,9 @@ Supported element types are `str`, `int`, `float`, and `bool`.
 
 - `Say(value)`: append a value to program output.
 - `Ask(prompt)`: request text from the host callback.
-- `ToInt(value)`, `ToFloat(value)`, `ToStr(value)`: convert values.
+- `ToInt(value)`, `ToFloat(value)`, `ToStr(value)`, `ToBool(value)`: convert values.
+- `Len(value)`: return the length of text or a list.
+- `Abs`, `Floor`, `Ceil`, `Round`, `Sqrt`, `Min`, `Max`: numeric helpers.
 - `Reveal(value)`: unwrap a PrivateBox value (which is only Base64-obfuscated today).
 
 ## Host integration
