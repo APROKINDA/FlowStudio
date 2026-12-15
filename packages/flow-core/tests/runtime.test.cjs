@@ -47,3 +47,34 @@ test("invalid control flow returns a diagnostic instead of crashing", () => {
 test("standard library includes Len, ToBool and numeric helpers", () => {
   output('Str title=Flow\nSay(Len(title))\nSay(ToBool("true"))\nSay(Sqrt(81))\nSay(Max(4, 42, 9))', ["4", "true", "9", "42"]);
 });
+
+test("host-controlled module imports load a module once", () => {
+  let imports = 0;
+  const result = runFlow('Import "math.flow"\nImport "math.flow"\nSay(add(20, 22))', {
+    onImport: (name) => {
+      assert.equal(name, "math.flow");
+      imports++;
+      return "Func add(Int a, Int b) {\n Return a + b\n}";
+    }
+  });
+  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(result.output, ["42"]);
+  assert.equal(imports, 1);
+});
+
+test("host-controlled text storage requires explicit callbacks", () => {
+  const files = new Map();
+  const result = runFlow('WriteText("notes.txt", "hello")\nSay(ReadText("notes.txt"))', {
+    onReadText: (path) => files.get(path),
+    onWriteText: (path, content) => files.set(path, content)
+  });
+  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(result.output, ["hello"]);
+});
+
+test("execution trace reports source lines", () => {
+  const trace = [];
+  const result = runFlow('Int x=1\nSay(x)', { onStep: (line, statement) => trace.push([line, statement]) });
+  assert.deepEqual(result.diagnostics, []);
+  assert.deepEqual(trace, [[1, "Int x=1"], [2, "Say(x)"]]);
+});
