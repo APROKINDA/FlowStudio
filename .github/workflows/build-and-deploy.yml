@@ -26,9 +26,9 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Build Flow Core
+      - name: Build and test Flow Core
         working-directory: packages/flow-core
-        run: npm run build
+        run: npm test
 
       - name: Build Flow Engine
         working-directory: apps/flow-engine
