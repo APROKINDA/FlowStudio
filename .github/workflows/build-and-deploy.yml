@@ -38,6 +38,10 @@ jobs:
         working-directory: apps/flow-learn
         run: npm run build
 
+      - name: Type-check Multiplayer Worker
+        working-directory: workers
+        run: npm run build
+
       - name: Upload Engine web build
         uses: actions/upload-artifact@v4
         with:
@@ -62,6 +66,14 @@ jobs:
       - name: Deploy Flow Learn to Cloudflare Pages
         if: github.ref == 'refs/heads/main'
         run: npx wrangler pages deploy apps/flow-learn/dist --project-name=flow-learn --branch=main
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Deploy Multiplayer Worker
+        if: github.ref == 'refs/heads/main'
+        working-directory: workers
+        run: npm run deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
