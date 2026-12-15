@@ -99,6 +99,10 @@ interface VarEntry {
 export interface HostCallbacks {
   onSay?: (text: string) => void;
   onAsk?: (prompt: string) => string;
+  onImport?: (moduleName: string) => string | undefined;
+  onReadText?: (path: string) => string | undefined;
+  onWriteText?: (path: string, content: string) => void;
+  onStep?: (line: number, statement: string) => void;
 }
 
 export interface FlowRuntimeOptions {
@@ -168,6 +172,8 @@ export class FlowInterpreter {
   private host: HostCallbacks;
   private options: Required<FlowRuntimeOptions>;
   private steps = 0;
+  private importedModules = new Set<string>();
+  private importingModules = new Set<string>();
 
   constructor(host: HostCallbacks = {}, options: FlowRuntimeOptions = {}) {
     this.host = host;
@@ -543,6 +549,24 @@ export class FlowInterpreter {
       throw new FlowError(line, "Len expects text or a list");
     }
 
+    if (fname === "ReadText") {
+      if (argExprs.length !== 1) throw new FlowError(line, "ReadText expects 1 argument");
+      if (!this.host.onReadText) throw new FlowError(line, "file reading is not enabled by this host");
+      const path = this.displayValue(this.evalExpr(argExprs[0], line), line);
+      const value = this.host.onReadText(path);
+      if (value === undefined) throw new FlowError(line, "file not found: " + path);
+      return value;
+    }
+
+    if (fname === "WriteText") {
+      if (argExprs.length !== 2) throw new FlowError(line, "WriteText expects 2 arguments");
+      if (!this.host.onWriteText) throw new FlowError(line, "file writing is not enabled by this host");
+      const path = this.displayValue(this.evalExpr(argExprs[0], line), line);
+      const content = this.displayValue(this.evalExpr(argExprs[1], line), line);
+      this.host.onWriteText(path, content);
+      return true;
+    }
+
     if (fname === "ToBool") {
       if (argExprs.length !== 1) throw new FlowError(line, "ToBool expects 1 argument");
       return this.coerceValue(this.evalExpr(argExprs[0], line), "Bool", line);
@@ -636,6 +660,21 @@ export class FlowInterpreter {
     throw new FlowError(openLineNum, "missing '}'");
   }
 
+  private importModule(moduleName: string, line: number): void {
+    if (this.importedModules.has(moduleName)) return;
+    if (this.importingModules.has(moduleName)) throw new FlowError(line, "circular import: " + moduleName);
+    if (!this.host.onImport) throw new FlowError(line, "module imports are not enabled by this host");
+    const source = this.host.onImport(moduleName);
+    if (source === undefined) throw new FlowError(line, "module not found: " + moduleName);
+    this.importingModules.add(moduleName);
+    try {
+      this.execLines(stripFlowComments(source));
+      this.importedModules.add(moduleName);
+    } finally {
+      this.importingModules.delete(moduleName);
+    }
+  }
+
   private execLines(lines: Array<{ line: number; text: string }>): void {
     let i = 0;
     while (i < lines.length) {
@@ -643,6 +682,14 @@ export class FlowInterpreter {
       this.tick(lnum);
       const s = raw.trim();
       if (!s) {
+        i++;
+        continue;
+      }
+      this.host.onStep?.(lnum, s);
+
+      const importMatch = s.match(/^Import\s+"([^"]+)"$/);
+      if (importMatch) {
+        this.importModule(importMatch[1], lnum);
         i++;
         continue;
       }
@@ -900,6 +947,8 @@ export class FlowInterpreter {
     this.publicVars.clear();
     this.localStack = [];
     this.functions.clear();
+    this.importedModules.clear();
+    this.importingModules.clear();
     this.output = [];
     this.steps = 0;
 
