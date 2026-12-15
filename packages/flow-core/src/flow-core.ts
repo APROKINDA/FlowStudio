@@ -535,6 +535,39 @@ export class FlowInterpreter {
       return val instanceof PrivateBox ? val.decrypt() : val;
     }
 
+    if (fname === "Len") {
+      if (argExprs.length !== 1) throw new FlowError(line, "Len expects 1 argument");
+      const value = this.evalExpr(argExprs[0], line);
+      if (typeof value === "string") return value.length;
+      if (value instanceof FlowList) return value.items.length;
+      throw new FlowError(line, "Len expects text or a list");
+    }
+
+    if (fname === "ToBool") {
+      if (argExprs.length !== 1) throw new FlowError(line, "ToBool expects 1 argument");
+      return this.coerceValue(this.evalExpr(argExprs[0], line), "Bool", line);
+    }
+
+    const mathFns: Record<string, (values: number[]) => number> = {
+      Abs: (v) => Math.abs(v[0]),
+      Floor: (v) => Math.floor(v[0]),
+      Ceil: (v) => Math.ceil(v[0]),
+      Round: (v) => Math.round(v[0]),
+      Sqrt: (v) => Math.sqrt(v[0]),
+      Min: (v) => Math.min(...v),
+      Max: (v) => Math.max(...v),
+    };
+    if (mathFns[fname]) {
+      const values = argExprs.map((arg) => this.evalExpr(arg, line));
+      const unary = !["Min", "Max"].includes(fname);
+      if ((unary && values.length !== 1) || (!unary && values.length < 1) || !values.every((v) => typeof v === "number")) {
+        throw new FlowError(line, fname + " expects " + (unary ? "one number" : "one or more numbers"));
+      }
+      const result = mathFns[fname](values as number[]);
+      if (!Number.isFinite(result)) throw new FlowError(line, fname + " produced a non-finite result");
+      return result;
+    }
+
     const fn = this.functions.get(fname);
     if (!fn) {
       throw new FlowError(line, `unknown function '${fname}'`);
