@@ -2220,7 +2220,8 @@ Their action must be one of the engine's supported actions.
   }
   function updateDevDiagnostics() {
     let syntax = 'Passed';
-    try { checkFlow($('codeEditor').value); } catch (error) { syntax = `Line ${error.line || 1}: ${error.message}`; }
+    const check = executeFlowCore($('codeEditor').value, {}, { maxSteps: 3000, maxLoopIterations: 300 });
+    if (check.diagnostics.length) syntax = `Line ${check.diagnostics[0].line}: ${check.diagnostics[0].message}`;
     $('devDiagnostics').textContent = `Developer mode unlocked\nScripts: ${Object.keys(files).length}\nAssets: ${assets.length}\nCustom commands: ${customCommands.length}\nActive file: ${activeFile}\nEngine: ${editorMode}\nThree.js: ${threeState.ready ? 'loaded' : threeState.error || 'not loaded'}\nCollaboration: ${currentRoomCode ? 'room ' + currentRoomCode : 'not in a room'}\nFlow check: ${syntax}`;
   }
 
