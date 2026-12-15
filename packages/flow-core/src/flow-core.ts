@@ -605,7 +605,9 @@ export class FlowInterpreter {
     const bound: Array<[string, string, unknown]> = [];
     for (let i = 0; i < fn.params.length; i++) {
       const [ptype, pname] = fn.params[i];
-      const raw = this.evalExpr(argExprs[i], line, ptype === "Str");
+      let raw: unknown;
+      try { raw = this.evalExpr(argExprs[i], line); }
+      catch (error) { if (ptype !== "Str") throw error; raw = this.evalExpr(argExprs[i], line, true); }
       bound.push([pname, ptype, this.coerceValue(raw, ptype, line)]);
     }
 
@@ -893,12 +895,13 @@ export class FlowInterpreter {
       if (!validTypes.has(typeRaw)) throw new FlowError(lnum, "unknown type '" + rawType + "'");
       let scope: "public" | "local" | "private" = "public";
       if (modRaw !== undefined) {
-        if (modRaw !== "Local" && modRaw !== "Private") {
-          throw new FlowError(lnum, `unknown modifier '${modRaw}'`);
-        }
-        scope = modRaw.toLowerCase() as "local" | "private";
+        const modifier = modRaw[0].toUpperCase() + modRaw.slice(1).toLowerCase();
+        if (modifier !== "Local" && modifier !== "Private") throw new FlowError(lnum, "unknown modifier '" + modRaw + "'");
+        scope = modifier.toLowerCase() as "local" | "private";
       }
-      const val = this.evalExpr(rhs.trim(), lnum, typeRaw === "Str");
+      let val: unknown;
+      try { val = this.evalExpr(rhs.trim(), lnum); }
+      catch (error) { if (typeRaw !== "Str") throw error; val = this.evalExpr(rhs.trim(), lnum, true); }
       let coerced = this.coerceValue(val, typeRaw, lnum);
       if (scope === "private") {
         coerced = PrivateBox.encrypt(String(coerced));
