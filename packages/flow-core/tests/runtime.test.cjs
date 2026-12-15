@@ -84,3 +84,7 @@ test("recursive functions stop at the call-depth limit", () => {
   assert.equal(result.diagnostics.length, 1);
   assert.match(result.diagnostics[0].message, /maximum function call depth exceeded/);
 });
+
+test("lowercase type keywords and string variable references work", () => {
+  output('str original = "Nova"\nstr copy = original\nFunc echo(str value) {\n Say(value)\n}\necho(copy)', ["Nova"]);
+});
