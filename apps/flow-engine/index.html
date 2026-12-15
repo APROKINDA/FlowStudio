@@ -669,7 +669,7 @@ setColor("#55cc88")'></textarea></label>
   <div id="toast" class="toast"></div>
 
   <script type="module">
-  import { runFlow as executeFlowCore } from '../../packages/flow-core/src/flow-core.ts';
+  import { runFlow as executeFlowCore, FlowError as CoreFlowError } from '../../packages/flow-core/src/flow-core.ts';
   'use strict';
 
   // ------------------------------------------------------------
@@ -1736,7 +1736,27 @@ Their action must be one of the engine's supported actions.
     const source = $('codeEditor').value;
     files[activeFile] = source;
     try {
-      const result = executeFlowCore(source, { onAsk: (prompt) => window.prompt(prompt) ?? '' });
+      const result = executeFlowCore(source, {
+        onAsk: (prompt) => window.prompt(prompt) ?? '',
+        onImport: (moduleName) => {
+          const name = String(moduleName).replace(/\\\\/g, '/');
+          if (name.includes('..') || name.startsWith('/') || name.includes('/')) return undefined;
+          return Object.prototype.hasOwnProperty.call(files, name) ? files[name] : undefined;
+        },
+        onReadText: (path) => {
+          const name = String(path);
+          if (name.includes('..') || name.includes('/') || name.includes('\\\\')) return undefined;
+          return Object.prototype.hasOwnProperty.call(files, name) ? files[name] : undefined;
+        },
+        onWriteText: (path, content) => {
+          const name = String(path);
+          if (name.includes('..') || name.includes('/') || name.includes('\\\\') || !Object.prototype.hasOwnProperty.call(files, name)) {
+            throw new CoreFlowError(1, 'WriteText can only update an existing project file');
+          }
+          files[name] = content;
+          if (name === activeFile) $('codeEditor').value = content;
+        }
+      });
       if (result.diagnostics.length) {
         const diagnostic = result.diagnostics[0];
         throw new FlowError(diagnostic.message, diagnostic.line, 1);
