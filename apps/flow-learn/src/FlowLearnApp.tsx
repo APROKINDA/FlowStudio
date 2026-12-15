@@ -93,8 +93,8 @@ export default function FlowLearnApp() {
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: "#090d16", color: "#f1f5f9", fontFamily: "sans-serif", padding: 14 }}>
-      <header style={{ maxWidth: 920, margin: "0 auto 14px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#1e293b", padding: "10px 14px", borderRadius: 10 }}>
+    <div style={{ minHeight: "100vh", background: "#0b1120", color: "#e2e8f0", fontFamily: "sans-serif", padding: 14 }}>
+      <header style={{ maxWidth: 920, margin: "0 auto 14px", display: "flex", justifyContent: "space-between", alignItems: "center", background: "linear-gradient(110deg, #0f172a 0%, #172554 100%)", border: "1px solid #334155", padding: "10px 14px", borderRadius: 10 }}>
         <div>
           <strong style={{ fontSize: 18 }}>Flow Learn</strong>
           <div style={{ fontSize: 12, color: "#94a3b8" }}>Interactive Flow v1.0 Lessons</div>
@@ -105,7 +105,7 @@ export default function FlowLearnApp() {
       </header>
 
       <div style={{ maxWidth: 920, margin: "0 auto", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 14 }}>
-        <aside style={{ background: "#111827", border: "1px solid #1f2937", borderRadius: 10, padding: 12 }}>
+        <aside style={{ background: "#0f172a", border: "1px solid #334155", borderRadius: 10, padding: 12 }}>
           <div style={{ fontWeight: 700, marginBottom: 8 }}>Skill Path</div>
           {LESSONS.map((item, idx) => {
             const done = completedIds.includes(item.id);
@@ -116,8 +116,8 @@ export default function FlowLearnApp() {
                 onClick={() => selectLesson(idx)}
                 style={{
                   width: "100%", textAlign: "left", padding: "10px 12px", marginBottom: 8,
-                  borderRadius: 8, border: active ? "1px solid #38bdf8" : "1px solid #1f2937",
-                  background: active ? "#1e293b" : "#0f172a", color: "#f8fafc",
+                  borderRadius: 8, border: active ? "1px solid #38bdf8" : "1px solid #334155",
+                  background: active ? "#172554" : "#0f172a", color: "#f8fafc",
                   cursor: "pointer", display: "flex", justifyContent: "space-between",
                 }}
               >
@@ -136,10 +136,10 @@ export default function FlowLearnApp() {
             onChange={(e) => setCode(e.target.value)}
             rows={6}
             spellCheck={false}
-            style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #334155", background: "#090d16", color: "#f8fafc", fontFamily: "monospace", fontSize: 14 }}
+            style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #334155", background: "#0b1120", color: "#e2e8f0", fontFamily: "monospace", fontSize: 14 }}
           />
           <div style={{ display: "flex", gap: 8 }}>
-            <button onClick={handleCheck} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "#16a34a", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
+            <button onClick={handleCheck} style={{ padding: "8px 14px", borderRadius: 8, border: "none", background: "#0284c7", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
               Run &amp; Check
             </button>
             {currentIdx < LESSONS.length - 1 && (
@@ -149,11 +149,11 @@ export default function FlowLearnApp() {
             )}
           </div>
           {statusMsg && (
-            <div style={{ padding: 10, borderRadius: 8, background: "#1e293b", color: "#bae6fd", fontSize: 13 }}>
+            <div style={{ padding: 10, borderRadius: 8, background: "#172554", color: "#bae6fd", fontSize: 13 }}>
               {statusMsg}
             </div>
           )}
-          <div style={{ background: "#090d16", border: "1px solid #1e293b", borderRadius: 8, padding: 10, fontFamily: "monospace", fontSize: 13 }}>
+          <div style={{ background: "#0b1120", border: "1px solid #334155", borderRadius: 8, padding: 10, fontFamily: "monospace", fontSize: 13 }}>
             {diagnostics.map((d, i) => (
               <div key={i} style={{ color: "#f87171", textDecoration: "wavy underline #ef4444" }}>
                 Error line {d.line} ... {d.message}
