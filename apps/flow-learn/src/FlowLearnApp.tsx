@@ -37,7 +37,7 @@ export default function FlowLearnApp(){
  function openLesson(n:number){const i=Math.max(0,Math.min(LESSONS.length-1,n));setIndex(i);setCode(LESSONS[i].code);setOutput([]);setErrors([]);setResult("");setHint(false);setCourse("flow");setCatalog(false);setMobile("learn")}
  function check(){const r=runFlow(code,{onAsk:p=>window.prompt(p)??""});setOutput(r.output);setErrors(r.diagnostics);
   if(r.diagnostics.length){setResultType("bad");setResult("There is an error in your code. Check the terminal and try again.");return}
-  if(!lesson.expected.every(x=>r.output.includes(x))){setResultType("bad");setResult("Your program ran, but the output does not match the challenge yet.");return}
+  const remaining=[...r.output];if(!lesson.expected.every(x=>{const i=remaining.indexOf(x);if(i<0)return false;remaining.splice(i,1);return true})){setResultType("bad");setResult("Your program ran, but the output does not match the challenge yet.");return}
   if(!completed.includes(lesson.id)){setCompleted(p=>p.includes(lesson.id)?p:[...p,lesson.id]);setXp(p=>p+lesson.xp)}
   setResultType("good");setResult(completed.includes(lesson.id)?"Challenge passed again. Nice practice!":"Challenge complete! +" + lesson.xp + " XP earned.");
  }
