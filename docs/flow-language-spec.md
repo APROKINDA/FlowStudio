@@ -75,16 +75,22 @@ Supported element types are `str`, `int`, `float`, and `bool`.
 
 ## Built-in functions currently implemented
 
-- `Say(value)`: append a value to program output.
+- `Say(value)`: append a value to program output.\n- `ReadText(path)`, `WriteText(path, content)`: optional host-provided text storage.
 - `Ask(prompt)`: request text from the host callback.
 - `ToInt(value)`, `ToFloat(value)`, `ToStr(value)`, `ToBool(value)`: convert values.
 - `Len(value)`: return the length of text or a list.
 - `Abs`, `Floor`, `Ceil`, `Round`, `Sqrt`, `Min`, `Max`: numeric helpers.
 - `Reveal(value)`: unwrap a PrivateBox value (which is only Base64-obfuscated today).
 
-## Host integration
+## Modules and host-managed data
 
-The interpreter accepts host callbacks for output and input. The host owns browser UI, engine APIs, filesystem access, networking, persistence, and permissions. Flow source itself does not receive arbitrary JavaScript or operating-system access.
+Modules can be loaded with `Import "module.flow"`. Imports are resolved by the host's `onImport` callback, loaded once per program run, and guarded against circular imports. The interpreter does not search the device filesystem itself.
+
+`ReadText(path)` and `WriteText(path, content)` are available only when the host supplies matching callbacks. A host must restrict allowed paths, enforce user permissions, and decide whether writes are allowed. Without callbacks, these functions return a Flow diagnostic.
+
+## Host integration and debugging hooks
+
+The interpreter accepts callbacks for output, input, module resolution, text storage, and per-statement tracing (`onStep(line, statement)`). The trace hook is a foundation for editor debugging, not a full interactive debugger yet. The host owns browser UI, engine APIs, filesystem access, networking, persistence, and permissions. Flow source itself does not receive arbitrary JavaScript or operating-system access.
 
 ## Runtime safety
 
@@ -96,10 +102,10 @@ The interpreter has configurable statement and loop iteration limits. Defaults a
 - Complete operator precedence and escaped-string handling.
 - Static type checking before execution.
 - Function overloading, default/named parameters, and stronger return-type declarations.
-- A documented, permissioned module/package loader.
+- A package manager and signed/versioned module registry (the interpreter now has a host-controlled Import hook).
 - A standard library for strings, collections, math, dates, and serialization.
-- Sandboxed, permissioned file/data APIs.
-- Debugger with breakpoints, stepping, and variable inspection.
+- A production sandbox and richer permissioned file/data APIs (the interpreter now exposes host callbacks only).
+- Interactive debugger with breakpoints, pause/resume, stepping, and variable inspection (a per-statement trace hook now exists).
 - Source maps and consistent diagnostics for every syntax error.
 - Conformance tests, fuzz tests, and compatibility guarantees.
 
