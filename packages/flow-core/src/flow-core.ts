@@ -600,6 +600,8 @@ export class FlowInterpreter {
       throw new FlowError(line, `function '${fname}' expects ${fn.params.length} arguments`);
     }
 
+    if (this.localStack.length >= 128) throw new FlowError(line, "maximum function call depth exceeded");
+
     const bound: Array<[string, string, unknown]> = [];
     for (let i = 0; i < fn.params.length; i++) {
       const [ptype, pname] = fn.params[i];
