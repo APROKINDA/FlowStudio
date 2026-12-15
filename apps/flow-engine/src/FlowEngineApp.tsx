@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { FlowDiagnostic, runFlow } from "../../../packages/flow-core/src/flow-core";
+import ThreeSceneEditor from "./ThreeSceneEditor";
 
 interface PeerCursor {
   userId: string;
@@ -11,7 +12,7 @@ interface PeerCursor {
 interface AssetItem {
   id: string;
   name: string;
-  folder: "Scripts" | "2D Sprites" | "Audio";
+  folder: "Scripts" | "2D Sprites" | "3D Models" | "Audio";
   snippet: string;
 }
 
@@ -27,12 +28,14 @@ Say("Pos X: " + playerX)`;
 const INITIAL_ASSETS: AssetItem[] = [
   { id: "1", name: "Main.flow", folder: "Scripts", snippet: 'Say("Running Main.flow")' },
   { id: "2", name: "Player2D.png", folder: "2D Sprites", snippet: "Int playerX=160\nInt playerY=110" },
+  { id: "3", name: "3D Models", folder: "3D Models", snippet: 'Say("Import a GLB, GLTF or OBJ model in the 3D scene")' },
   { id: "4", name: "Jump.wav", folder: "Audio", snippet: 'Say("Playing Jump.wav")' },
 ];
 const PEER_COLORS = ["#38bdf8", "#a855f7", "#f59e0b", "#10b981", "#ec4899"];
 
 export default function FlowEngineApp() {
   const [code, setCode] = useState(DEFAULT_FLOW_CODE);
+  const [sceneMode, setSceneMode] = useState<"2d" | "3d">("2d");
   const [mobilePanel, setMobilePanel] = useState<"viewport" | "code" | "assets" | "console">("viewport");
   const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" ? window.innerWidth <= 900 : false);
   const [selectedFolder, setSelectedFolder] = useState<AssetItem["folder"]>("Scripts");
@@ -189,15 +192,15 @@ export default function FlowEngineApp() {
         {(!isMobile || mobilePanel !== "code") && <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {(!isMobile || mobilePanel === "viewport") && <div style={panelStyle}>
             <div style={panelHeader}>
-              <span style={{ color: "#38bdf8", fontSize: 12, fontWeight: 700, letterSpacing: 1 }}>2D SCENE</span><span>Scene Viewport</span>
+              <div style={{ display: "flex", gap: 5 }}><button onClick={() => setSceneMode("2d")} style={buttonStyle(sceneMode === "2d" ? "#075985" : "#172033")}>2D</button><button onClick={() => setSceneMode("3d")} style={buttonStyle(sceneMode === "3d" ? "#075985" : "#172033")}>3D</button></div><span>Scene Viewport</span>
             </div>
-            <div style={{ padding: 10, display: "flex", justifyContent: "center" }}><canvas ref={canvas2dRef} width={640} height={320} style={{ width: "100%", maxWidth: 760, height: "auto", aspectRatio: "2 / 1", borderRadius: 8, border: "1px solid #334155", background: "#0b1120" }} /></div>
+            {sceneMode === "2d" ? <div style={{ padding: 10, display: "flex", justifyContent: "center" }}><canvas ref={canvas2dRef} width={640} height={320} style={{ width: "100%", maxWidth: 760, height: "auto", aspectRatio: "2 / 1", borderRadius: 8, border: "1px solid #334155", background: "#0b1120" }} /></div> : <div style={{ padding: 8 }}><ThreeSceneEditor /></div>}
           </div>}
 
           {(!isMobile || mobilePanel === "assets") && <div style={{ ...panelStyle, padding: 10 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginBottom: 8 }}><strong>Assets</strong>
               <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                {(["Scripts", "2D Sprites", "Audio"] as const).map((f) => <button key={f} onClick={() => setSelectedFolder(f)} style={buttonStyle(selectedFolder === f ? "#334155" : "transparent")}>{f}</button>)}
+                {(["Scripts", "2D Sprites", "3D Models", "Audio"] as const).map((f) => <button key={f} onClick={() => setSelectedFolder(f)} style={buttonStyle(selectedFolder === f ? "#334155" : "transparent")}>{f}</button>)}
               </div>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 8 }}>
