@@ -101,6 +101,11 @@ export interface HostCallbacks {
   onAsk?: (prompt: string) => string;
 }
 
+export interface FlowRuntimeOptions {
+  maxSteps?: number;
+  maxLoopIterations?: number;
+}
+
 export function stripFlowComments(source: string): Array<{ line: number; text: string }> {
   const out: Array<{ line: number; text: string }> = [];
   let inComment = false;
@@ -161,9 +166,23 @@ export class FlowInterpreter {
   private functions = new Map<string, FlowFunction>();
   private output: string[] = [];
   private host: HostCallbacks;
+  private options: Required<FlowRuntimeOptions>;
+  private steps = 0;
 
-  constructor(host: HostCallbacks = {}) {
+  constructor(host: HostCallbacks = {}, options: FlowRuntimeOptions = {}) {
     this.host = host;
+    this.options = { maxSteps: Math.max(100, options.maxSteps ?? 100_000), maxLoopIterations: Math.max(1, options.maxLoopIterations ?? 10_000) };
+  }
+
+  private tick(line: number): void {
+    this.steps++;
+    if (this.steps > this.options.maxSteps) throw new FlowError(line, "execution limit exceeded (" + this.options.maxSteps + " steps)");
+  }
+
+  private inferType(value: unknown): "Int" | "Float" | "Str" | "Bool" {
+    if (typeof value === "boolean") return "Bool";
+    if (typeof value === "number") return Number.isInteger(value) ? "Int" : "Float";
+    return "Str";
   }
 
   private currentLocals(): Map<string, VarEntry> | null {
@@ -588,6 +607,7 @@ export class FlowInterpreter {
     let i = 0;
     while (i < lines.length) {
       const { line: lnum, text: raw } = lines[i];
+      this.tick(lnum);
       const s = raw.trim();
       if (!s) {
         i++;
@@ -660,7 +680,9 @@ export class FlowInterpreter {
           throw new FlowError(lnum, "type mismatch");
         }
         const { inner, nextIdx } = this.collectBraceBlock(lines, i);
+        if (countVal > this.options.maxLoopIterations) throw new FlowError(lnum, "loop limit exceeded (" + this.options.maxLoopIterations + " iterations)");
         for (let r = 0; r < Math.max(0, countVal); r++) {
+          this.tick(lnum);
           try {
             this.execLines(inner);
           } catch (err) {
@@ -677,7 +699,11 @@ export class FlowInterpreter {
       if (whileMatch) {
         const condExpr = whileMatch[1];
         const { inner, nextIdx } = this.collectBraceBlock(lines, i);
+        let iterations = 0;
         while (true) {
+          this.tick(lnum);
+          iterations++;
+          if (iterations > this.options.maxLoopIterations) throw new FlowError(lnum, "loop limit exceeded (" + this.options.maxLoopIterations + " iterations)");
           const cVal = this.evalExpr(condExpr, lnum);
           if (typeof cVal !== "boolean") throw new FlowError(lnum, "type mismatch");
           if (!cVal) break;
@@ -700,7 +726,9 @@ export class FlowInterpreter {
         if (!(entry.value instanceof FlowList)) throw new FlowError(lnum, "type mismatch");
         const flist = entry.value;
         const { inner, nextIdx } = this.collectBraceBlock(lines, i);
+        if (flist.items.length > this.options.maxLoopIterations) throw new FlowError(lnum, "loop limit exceeded (" + this.options.maxLoopIterations + " iterations)");
         for (const elem of flist.items) {
+          this.tick(lnum);
           this.setVar(itemVar, flist.elemType, elem, "public", lnum);
           try {
             this.execLines(inner);
@@ -777,11 +805,10 @@ export class FlowInterpreter {
       /^(?:(Local|Private)\s+)?(Int|Float|Str|Bool)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$/i
     );
     if (varMatch) {
-      const [, modRaw, typeRaw, vname, rhs] = varMatch;
+      const [, modRaw, rawType, vname, rhs] = varMatch;
+      const typeRaw = rawType[0].toUpperCase() + rawType.slice(1).toLowerCase();
       const validTypes = new Set(["Int", "Float", "Str", "Bool"]);
-      if (!validTypes.has(typeRaw)) {
-        throw new FlowError(lnum, `unknown type '${typeRaw}'`);
-      }
+      if (!validTypes.has(typeRaw)) throw new FlowError(lnum, "unknown type '" + rawType + "'");
       let scope: "public" | "local" | "private" = "public";
       if (modRaw !== undefined) {
         if (modRaw !== "Local" && modRaw !== "Private") {
@@ -816,6 +843,23 @@ export class FlowInterpreter {
       return;
     }
 
+    const assignMatch = s.match(/^([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(.+)$/);
+    if (assignMatch) {
+      const [, name, rhs] = assignMatch;
+      const locals = this.currentLocals();
+      const existing = locals?.get(name) ?? this.publicVars.get(name);
+      let value: unknown;
+      if (existing?.vtype === "Str") value = this.evalExpr(rhs, lnum, true);
+      else {
+        try { value = this.evalExpr(rhs, lnum); }
+        catch (error) { if (existing) throw error; value = this.evalExpr(rhs, lnum, true); }
+      }
+      const type = existing?.vtype ?? this.inferType(value);
+      const coerced = this.coerceValue(value, type, lnum);
+      if (existing) existing.value = coerced;
+      else this.setVar(name, type, coerced, locals ? "local" : "public", lnum);
+      return;
+    }
     this.evalExpr(s, lnum);
   }
 
@@ -824,6 +868,7 @@ export class FlowInterpreter {
     this.localStack = [];
     this.functions.clear();
     this.output = [];
+    this.steps = 0;
 
     try {
       const cleanLines = stripFlowComments(source);
@@ -831,16 +876,17 @@ export class FlowInterpreter {
       return { output: this.output, diagnostics: [] };
     } catch (err) {
       if (err instanceof FlowError) {
-        return {
-          output: this.output,
-          diagnostics: [{ line: err.line, message: err.flowMessage, severity: "error" }],
-        };
+        return { output: this.output, diagnostics: [{ line: err.line, message: err.flowMessage, severity: "error" }] };
+      }
+      if (err instanceof ReturnSignal || err instanceof BreakSignal || err instanceof ContinueSignal) {
+        const message = err instanceof ReturnSignal ? "Return outside a function" : err.message + " outside a loop";
+        return { output: this.output, diagnostics: [{ line: 1, message, severity: "error" }] };
       }
       throw err;
     }
   }
 }
 
-export function runFlow(source: string, host: HostCallbacks = {}): FlowRunResult {
-  return new FlowInterpreter(host).run(source);
+export function runFlow(source: string, host: HostCallbacks = {}, options: FlowRuntimeOptions = {}): FlowRunResult {
+  return new FlowInterpreter(host, options).run(source);
 }
